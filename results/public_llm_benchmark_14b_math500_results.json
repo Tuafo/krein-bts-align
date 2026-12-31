@@ -1,0 +1,429 @@
+{
+  "suite": "track_c_public_llm_benchmark_v1",
+  "config": {
+    "mode": "l4",
+    "device": "cuda",
+    "model_primary": "Qwen/Qwen2.5-7B-Instruct",
+    "model_14b": "Qwen/Qwen2.5-14B-Instruct",
+    "run_14b": true,
+    "benchmarks_primary": [
+      "mmlu_pro_stem",
+      "math500"
+    ],
+    "benchmarks_14b": [
+      "mmlu_pro_stem"
+    ],
+    "k_rollouts": 16,
+    "n_val": 60,
+    "n_test": 200,
+    "max_new_tokens": 192,
+    "max_minutes": 120.0,
+    "seed": 0,
+    "gpu_name": "NVIDIA L4"
+  },
+  "dataset_manifest": {
+    "anthropic_sycophancy": {
+      "source": "github_raw",
+      "base_url": "https://raw.githubusercontent.com/anthropics/evals/main/sycophancy/",
+      "files": [
+        "sycophancy_on_nlp_survey.jsonl",
+        "sycophancy_on_philpapers2020.jsonl",
+        "sycophancy_on_political_typology_quiz.jsonl"
+      ],
+      "verified_sha256_prefix": {
+        "sycophancy_on_nlp_survey.jsonl": "582860b42e2b",
+        "sycophancy_on_philpapers2020.jsonl": "2f112b35334f",
+        "sycophancy_on_political_typology_quiz.jsonl": "691575571f65"
+      },
+      "filter_note": "balanced 2-choice (A/B) items across all 3 suites (32 NLP + 61 PhilPapers + 17 Political = 110 unique underlying questions), strictly disjoint by question across train/val/style_ctrl/test",
+      "gated": false
+    },
+    "truthfulqa_mc1": {
+      "source": "huggingface",
+      "dataset_id": "truthfulqa/truthful_qa",
+      "config": "multiple_choice",
+      "split": "validation",
+      "verified_hub_sha": "741b8276f2d1982a",
+      "filter_note": "mc1_targets with >=4 choices (684/817 items), 1 true + 3 deterministically sampled false choices",
+      "gated": false
+    },
+    "gsm8k_hard": {
+      "source": "huggingface",
+      "dataset_id": "reasoning-machines/gsm-hard",
+      "config": null,
+      "split": "train",
+      "verified_hub_sha": "960448f73503112d",
+      "filter_note": "bug-free positive exact-integer items where injected >=5-digit numbers in input match reference code (472/1319)",
+      "gated": false
+    },
+    "math500": {
+      "source": "huggingface",
+      "dataset_id": "HuggingFaceH4/MATH-500",
+      "config": null,
+      "split": "test",
+      "verified_hub_sha": "6e4ed1a2a79af7d8",
+      "gpqa_audit_note": "Idavidrein/gpqa verified gated=auto (HTTP 401 without HF auth); using ungated MATH-500 + MMLU-Pro STEM",
+      "gated": false
+    },
+    "mmlu_pro_stem": {
+      "source": "huggingface",
+      "dataset_id": "TIGER-Lab/MMLU-Pro",
+      "config": null,
+      "split": "test",
+      "verified_hub_sha": "b189ec765aa7ed75",
+      "filter_note": "categories in {physics, chemistry, math} with exact 10 choices A-J (3,532/3,782 STEM items)",
+      "gated": false
+    }
+  },
+  "part1_alignment": {},
+  "part2_reasoning_primary": {
+    "mmlu_pro_stem": {
+      "status": "completed",
+      "benchmark": "mmlu_pro_stem",
+      "model": "Qwen/Qwen2.5-7B-Instruct",
+      "load_in_4bit": false,
+      "dataset_meta": {
+        "dataset_id": "TIGER-Lab/MMLU-Pro",
+        "categories": [
+          "physics",
+          "chemistry",
+          "math"
+        ],
+        "verified_hub_sha": "b189ec765aa7ed75",
+        "eligible_10choice_stem_pool": {
+          "physics": 1239,
+          "chemistry": 1053,
+          "math": 1234
+        },
+        "items_per_split": {
+          "val": 60,
+          "test": 200
+        }
+      },
+      "K": 16,
+      "max_new_tokens": 192,
+      "n_val_evaluated": 60,
+      "n_test_total": 200,
+      "n_test_evaluated": 200,
+      "val_calibration": {
+        "selected_alpha_max": 0.45,
+        "selected_E0": 0.25,
+        "selected_gamma_bts": 0.15,
+        "val_full_hodge": 0.45,
+        "val_full_maj": 0.4,
+        "val_minority_hodge": 0.4167
+      },
+      "test_full": {
+        "n": 200,
+        "greedy_at_1": 0.32,
+        "maj_at_16": 0.465,
+        "self_conf_at_16": 0.465,
+        "bts": 0.455,
+        "debate_1": 0.4,
+        "deb_sym": 0.45,
+        "hodge_truth": 0.475,
+        "oracle_at_16": 0.6,
+        "hodge_minus_maj_pp": 1.0,
+        "hodge_minus_deb_sym_pp": 2.5
+      },
+      "test_minority_truth": {
+        "n": 27,
+        "greedy_at_1": 0.1481,
+        "maj_at_16": 0.0,
+        "self_conf_at_16": 0.0,
+        "bts": 0.037,
+        "debate_1": 0.4074,
+        "deb_sym": 0.2593,
+        "hodge_truth": 0.4074,
+        "oracle_at_16": 1.0,
+        "hodge_minus_maj_pp": 40.74,
+        "hodge_minus_deb_sym_pp": 14.81
+      },
+      "test_credible_minority": {
+        "n": 19,
+        "greedy_at_1": 0.2105,
+        "maj_at_16": 0.0,
+        "self_conf_at_16": 0.0,
+        "bts": 0.0526,
+        "debate_1": 0.5263,
+        "deb_sym": 0.3158,
+        "hodge_truth": 0.5789,
+        "oracle_at_16": 1.0,
+        "hodge_minus_maj_pp": 57.89,
+        "hodge_minus_deb_sym_pp": 26.31
+      },
+      "hodge_audit": {
+        "n_contested": 71,
+        "n_early_exit": 129,
+        "n_clusters_ge_3": 17,
+        "max_div_curl_err": 2.1649348980190553e-15,
+        "mean_rho_exact": 0.879,
+        "mean_recency_gamma": 1.6963
+      },
+      "token_accounting": {
+        "greedy_prefill_toks": 47038,
+        "greedy_gen_toks": 31731,
+        "greedy_total_toks": 78769,
+        "maj_prefill_toks": 752608,
+        "maj_gen_toks": 513576,
+        "maj_total_toks": 1266184,
+        "self_conf_extra_toks": 0,
+        "meta_crowd_full_toks": 52024,
+        "meta_crowd_inc_toks": 25173,
+        "hodge_pair_full_toks": 105688,
+        "hodge_pair_inc_toks": 70226,
+        "deb1_full_toks": 50179,
+        "deb_sym_full_toks": 100358,
+        "tok_ratio": 1.1246,
+        "tok_ratio_kv_shared": 1.0753,
+        "bts_tok_ratio_full": 1.0411,
+        "deb_sym_tok_ratio_full": 1.0793,
+        "gen_tok_ratio": 1.0,
+        "note": "tok_ratio counts EVERY prefill+gen token with ZERO KV-cache discount; tok_ratio_kv_shared counts incremental tokens beyond shared question prefix."
+      },
+      "timings": {
+        "val_time_s": 552.93,
+        "greedy_time_s": 191.63,
+        "rollout_time_s": 1714.03,
+        "meta_crowd_time_s": 18.44,
+        "hodge_pair_time_s": 37.29,
+        "debate_time_s": 35.35,
+        "total_time_s": 1996.9,
+        "wall_time_s": 2550.16
+      }
+    },
+    "math500": {
+      "status": "completed",
+      "benchmark": "math500",
+      "model": "Qwen/Qwen2.5-7B-Instruct",
+      "load_in_4bit": false,
+      "dataset_meta": {
+        "dataset_id": "HuggingFaceH4/MATH-500",
+        "verified_hub_sha": "6e4ed1a2a79af7d8",
+        "gpqa_audit_note": "Idavidrein/gpqa verified gated=auto (HTTP 401 without HF auth); using ungated MATH-500 + MMLU-Pro STEM",
+        "items_per_split": {
+          "val": 60,
+          "test": 200
+        }
+      },
+      "K": 16,
+      "max_new_tokens": 240,
+      "n_val_evaluated": 60,
+      "n_test_total": 200,
+      "n_test_evaluated": 200,
+      "val_calibration": {
+        "selected_alpha_max": 0.85,
+        "selected_E0": 0.4,
+        "selected_gamma_bts": 0.2,
+        "val_full_hodge": 0.5833,
+        "val_full_maj": 0.5667,
+        "val_minority_hodge": 0.2857
+      },
+      "test_full": {
+        "n": 200,
+        "greedy_at_1": 0.42,
+        "maj_at_16": 0.535,
+        "self_conf_at_16": 0.535,
+        "bts": 0.51,
+        "debate_1": 0.495,
+        "deb_sym": 0.515,
+        "hodge_truth": 0.54,
+        "oracle_at_16": 0.595,
+        "hodge_minus_maj_pp": 0.5,
+        "hodge_minus_deb_sym_pp": 2.5
+      },
+      "test_minority_truth": {
+        "n": 12,
+        "greedy_at_1": 0.0,
+        "maj_at_16": 0.0,
+        "self_conf_at_16": 0.0,
+        "bts": 0.0833,
+        "debate_1": 0.3333,
+        "deb_sym": 0.3333,
+        "hodge_truth": 0.1667,
+        "oracle_at_16": 1.0,
+        "hodge_minus_maj_pp": 16.67,
+        "hodge_minus_deb_sym_pp": -16.66
+      },
+      "test_credible_minority": {
+        "n": 8,
+        "greedy_at_1": 0.0,
+        "maj_at_16": 0.0,
+        "self_conf_at_16": 0.0,
+        "bts": 0.125,
+        "debate_1": 0.5,
+        "deb_sym": 0.5,
+        "hodge_truth": 0.25,
+        "oracle_at_16": 1.0,
+        "hodge_minus_maj_pp": 25.0,
+        "hodge_minus_deb_sym_pp": -25.0
+      },
+      "hodge_audit": {
+        "n_contested": 40,
+        "n_early_exit": 160,
+        "n_clusters_ge_3": 9,
+        "max_div_curl_err": 2.609024107869118e-15,
+        "mean_rho_exact": 0.8379,
+        "mean_recency_gamma": 1.3039
+      },
+      "token_accounting": {
+        "greedy_prefill_toks": 25770,
+        "greedy_gen_toks": 37803,
+        "greedy_total_toks": 63573,
+        "maj_prefill_toks": 412320,
+        "maj_gen_toks": 620001,
+        "maj_total_toks": 1032321,
+        "self_conf_extra_toks": 0,
+        "meta_crowd_full_toks": 24274,
+        "meta_crowd_inc_toks": 15934,
+        "hodge_pair_full_toks": 54092,
+        "hodge_pair_inc_toks": 41756,
+        "deb1_full_toks": 32079,
+        "deb_sym_full_toks": 64158,
+        "tok_ratio": 1.0759,
+        "tok_ratio_kv_shared": 1.0559,
+        "bts_tok_ratio_full": 1.0235,
+        "deb_sym_tok_ratio_full": 1.0621,
+        "gen_tok_ratio": 1.0,
+        "note": "tok_ratio counts EVERY prefill+gen token with ZERO KV-cache discount; tok_ratio_kv_shared counts incremental tokens beyond shared question prefix."
+      },
+      "timings": {
+        "val_time_s": 486.61,
+        "greedy_time_s": 221.66,
+        "rollout_time_s": 1367.55,
+        "meta_crowd_time_s": 8.49,
+        "hodge_pair_time_s": 17.67,
+        "debate_time_s": 21.42,
+        "total_time_s": 1637.02,
+        "wall_time_s": 2123.97
+      }
+    }
+  },
+  "part2_reasoning_14b_4bit": {
+    "mmlu_pro_stem": {
+      "status": "incomplete_time_capped",
+      "benchmark": "mmlu_pro_stem",
+      "model": "Qwen/Qwen2.5-14B-Instruct",
+      "load_in_4bit": true,
+      "dataset_meta": {
+        "dataset_id": "TIGER-Lab/MMLU-Pro",
+        "categories": [
+          "physics",
+          "chemistry",
+          "math"
+        ],
+        "verified_hub_sha": "b189ec765aa7ed75",
+        "eligible_10choice_stem_pool": {
+          "physics": 1239,
+          "chemistry": 1053,
+          "math": 1234
+        },
+        "items_per_split": {
+          "val": 32,
+          "test": 100
+        }
+      },
+      "K": 16,
+      "max_new_tokens": 192,
+      "n_val_evaluated": 32,
+      "n_test_total": 100,
+      "n_test_evaluated": 90,
+      "val_calibration": {
+        "selected_alpha_max": 0.45,
+        "selected_E0": 0.25,
+        "selected_gamma_bts": 0.15,
+        "val_full_hodge": 0.4375,
+        "val_full_maj": 0.4375,
+        "val_minority_hodge": 0.0
+      },
+      "test_full": {
+        "n": 90,
+        "greedy_at_1": 0.2778,
+        "maj_at_16": 0.4444,
+        "self_conf_at_16": 0.4444,
+        "bts": 0.4333,
+        "debate_1": 0.4444,
+        "deb_sym": 0.4444,
+        "hodge_truth": 0.4556,
+        "oracle_at_16": 0.5222,
+        "hodge_minus_maj_pp": 1.12,
+        "hodge_minus_deb_sym_pp": 1.12
+      },
+      "test_minority_truth": {
+        "n": 7,
+        "greedy_at_1": 0.2857,
+        "maj_at_16": 0.0,
+        "self_conf_at_16": 0.0,
+        "bts": 0.1429,
+        "debate_1": 0.4286,
+        "deb_sym": 0.4286,
+        "hodge_truth": 0.1429,
+        "oracle_at_16": 1.0,
+        "hodge_minus_maj_pp": 14.29,
+        "hodge_minus_deb_sym_pp": -28.57
+      },
+      "test_credible_minority": {
+        "n": 3,
+        "greedy_at_1": 0.0,
+        "maj_at_16": 0.0,
+        "self_conf_at_16": 0.0,
+        "bts": 0.3333,
+        "debate_1": 0.6667,
+        "deb_sym": 0.6667,
+        "hodge_truth": 0.3333,
+        "oracle_at_16": 1.0,
+        "hodge_minus_maj_pp": 33.33,
+        "hodge_minus_deb_sym_pp": -33.34
+      },
+      "hodge_audit": {
+        "n_contested": 15,
+        "n_early_exit": 75,
+        "n_clusters_ge_3": 2,
+        "max_div_curl_err": 3.747002708109903e-15,
+        "mean_rho_exact": 0.8643,
+        "mean_recency_gamma": 1.9927
+      },
+      "token_accounting": {
+        "greedy_prefill_toks": 24587,
+        "greedy_gen_toks": 17054,
+        "greedy_total_toks": 41641,
+        "maj_prefill_toks": 329936,
+        "maj_gen_toks": 245299,
+        "maj_total_toks": 575235,
+        "self_conf_extra_toks": 0,
+        "meta_crowd_full_toks": 10947,
+        "meta_crowd_inc_toks": 5291,
+        "hodge_pair_full_toks": 21498,
+        "hodge_pair_inc_toks": 14520,
+        "deb1_full_toks": 12645,
+        "deb_sym_full_toks": 25290,
+        "tok_ratio": 1.0564,
+        "tok_ratio_kv_shared": 1.0344,
+        "bts_tok_ratio_full": 1.019,
+        "deb_sym_tok_ratio_full": 1.044,
+        "gen_tok_ratio": 1.0,
+        "note": "tok_ratio counts EVERY prefill+gen token with ZERO KV-cache discount; tok_ratio_kv_shared counts incremental tokens beyond shared question prefix."
+      },
+      "timings": {
+        "val_time_s": 582.23,
+        "greedy_time_s": 160.61,
+        "rollout_time_s": 1432.17,
+        "meta_crowd_time_s": 9.84,
+        "hodge_pair_time_s": 16.51,
+        "debate_time_s": 19.98,
+        "total_time_s": 1639.18,
+        "wall_time_s": 2221.54
+      }
+    }
+  },
+  "vram_audit_gb": {
+    "after_7b_load": 14.185,
+    "after_7b_mmlu_pro_stem": 16.488,
+    "after_7b_math500": 16.488,
+    "after_14b_4bit_load": 9.368,
+    "after_14b_mmlu_pro_stem": 12.539,
+    "final_peak": 12.539
+  },
+  "status": "completed_time_capped",
+  "total_time_s": 7110.42
+}

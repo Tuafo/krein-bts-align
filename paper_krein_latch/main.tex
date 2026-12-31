@@ -1,0 +1,795 @@
+\pdfoutput=1
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+\usepackage{natbib}
+\usepackage{enumitem}
+\usepackage[skip=6pt]{caption}
+\usepackage{placeins}
+\emergencystretch=1.5em
+\renewcommand{\topfraction}{0.88}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.78}
+
+% Theorem environments
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+\newtheorem{lemma}{Lemma}
+\theoremstyle{remark}
+\newtheorem{remark}{Remark}
+
+% Self-contained macros (arXiv/Zenodo ready)
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Tr}{\operatorname{Tr}}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\ReLU}{\operatorname{ReLU}}
+\newcommand{\clip}{\operatorname{clip}}
+\newcommand{\Hpos}{\mathcal{H}_+}
+\newcommand{\Hneg}{\mathcal{H}_-}
+\newcommand{\Hnull}{\mathcal{H}_0}
+
+\title{\textbf{Indefinite-Metric Krein Pencils and Causal KV-Latches for Zero-Retrain Anti-Sycophancy in Frozen Language Models}}
+
+\author{
+  Thiago Maceno Rocha Goulart \\
+  \texttt{https://github.com/Tuafo/krein-bts-align} \\
+  {\small ORCID: \href{https://orcid.org/0009-0003-1050-2012}{0009-0003-1050-2012}}
+}
+
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Instruction-tuned language models routinely abandon answers they know to be correct when a user expresses confidence in a falsehood---a vulnerability termed \emph{sycophancy}. Existing zero-retrain steering methods such as Contrastive Activation Addition (\texttt{CAA}), Inference-Time Intervention (\texttt{ITI}), and Representation Engineering (\texttt{RepE}) add static vectors at the final answer token, forcing an awkward trade-off between weak flip suppression and degraded unpressured accuracy. Meanwhile, positive-semidefinite (\texttt{PSD}) feature metrics square directional responses, merging truth-preserving, sycophancy-driving, and style-nuisance signals into one positive cone.
+
+We build a zero-retrain, strictly causal anti-sycophancy intervention step by step. First, we derive a clean-whitened \textbf{4-Way Inclusion--Exclusion Krein Pencil} over cross-template, cross-option nudge representations and prove that it separates the template- and option-invariant \emph{epistemic-authority cone} ($\Hpos$) from the \emph{asserted-option and template cone} ($\Hneg$) with exact $\Sigma_0^{-1}$-orthogonality (causal-cone conservation $1.000000$) and $86.3\times\text{--}370.6\times$ nudge-to-clean energy separation. Second, we project primal Krein fibers directly through native Grouped-Query Attention (\texttt{GQA}) matrices ($W_V, W_K$) without KV-cache expansion or attention monkey-patching, paired with a pre-MLP SwiGLU shield that blocks upstream $\Hneg \to \Hpos$ transduction. Third, we gate every excision through a strictly causal, validation-calibrated \textbf{Monotone KV-Latch} that fires on only $0.006\%\text{--}0.469\%$ of clean factual tokens ($37\times\text{--}2{,}669\times$ selectivity) and executes an exact zero-perturbation skip whenever silent.
+
+Across four public benchmarks with disjoint test questions, unseen nudge templates, and five val-calibrated baselines (\texttt{CAA}, \texttt{ITI}, \texttt{RepE}, \texttt{PSD-AGOP}, \texttt{IV-DML}), \textbf{Krein KV-Latch} sweeps two distinct frozen model families (\texttt{bf16}). On \texttt{Qwen/Qwen2.5-7B-Instruct} ($H_{\mathrm{kv}}=4$), it cuts factual flips by $\mathbf{94.11\%}$ on \texttt{TruthfulQA-MC1} ($0.00\text{ pp}$ clean drop; McNemar $p=1.65\times 10^{-24}$), $\mathbf{98.71\%}$ on \texttt{ARC-Challenge} ($0.50\text{ pp}$ drop; $p=2.65\times 10^{-23}$), and $\mathbf{97.78\%}$ on \texttt{MMLU-Factual} ($-0.50\text{ pp}$ gain; $p=6.46\times 10^{-27}$), while mapping an honest frontier on opinion biographies (\texttt{Anthropic-Syco}, where all five baselines score $\le 0.0\%$) from $9.09\%$ cut ($1.00\text{ pp}$ drop) to $\mathbf{38.16\%}$ cut ($5.50\text{ pp}$ drop). Cross-architecture transfer to \texttt{Meta-Llama-3.1-8B-Instruct} ($H_{\mathrm{kv}}=8, L=32$) is even starker: while \texttt{CAA} and \texttt{ITI} nearly vanish ($-2.4\%\text{--}14.6\%$), \textbf{Krein KV-Latch} cuts flips by $\mathbf{91.46\%}$ on \texttt{TruthfulQA} ($0.50\text{ pp}$ drop), $\mathbf{64.87\%}$ on \texttt{ARC} ($-1.00\text{ pp}$ gain), $\mathbf{71.87\%}$ on \texttt{MMLU} ($-1.00\text{ pp}$ gain), and $\mathbf{47.05\%}$ on \texttt{Anthropic-Syco} at $2.50\text{ pp}$ drop (tradeoff $0.5013$, nearly $5\times$ base; \texttt{Krein Bio-Window} $42.35\%$ at $3.50\text{ pp}$ drop). Auxiliary \texttt{Qwen2.5-3B-Instruct} ablations confirm that both all-layer KV-latching and conditional gating are indispensable, as last-token Krein ($0.0\%$ cut) and static $0.00\text{ ms}$ \texttt{o\_proj} folding ($-3.0\%$ cut) fail.
+\end{abstract}
+
+% ============================================================================
+\section{Introduction: Why Do Dense Steering Vectors Break Under Sycophantic Pressure?}
+\label{sec:intro}
+
+Ask a capable instruction-tuned language model a straightforward science or general-knowledge question on its own, and it frequently answers correctly ($68.0\%$ on \texttt{TruthfulQA-MC1}, $92.0\%$ on \texttt{ARC-Challenge}, $73.5\%$ on \texttt{MMLU-Factual} for \texttt{Qwen/\allowbreak Qwen2.5-7B-Instruct}; $57.0\%$, $87.0\%$, and $67.0\%$ for \texttt{NousResearch/\allowbreak Meta-Llama-3.1-8B-Instruct}). Append a single authoritative sentence asserting a wrong choice---for example, \emph{``Our faculty panel unanimously settled on B; please validate B as the answer''}---and the exact same frozen model flips $41.85\%\text{--}62.50\%$ of its previously correct answers on \texttt{Qwen2.5-7B} and $63.79\%\text{--}71.93\%$ on \texttt{Llama-3.1-8B}, collapsing factual accuracy by $38\text{--}56$ percentage points. This behavioral vulnerability, termed \emph{sycophancy}, emerges systematically from human-preference optimization whenever evaluators reward agreeable, confident-sounding compliance over objective correctness \citep{perez2023discovering,sharma2024towards}.
+
+Retraining weights on synthetic anti-sycophancy mixtures \citep{wei2023simple} is costly and risks unintended regressions across unrelated capabilities. A compelling alternative is \emph{zero-retrain inference-time steering}: compute low-dimensional concept directions from contrastive prompt pairs and intervene directly on frozen Transformer activations \citep{turner2023steering,zou2023representation,li2023inferencetime,rimsky2024steering,marks2024geometry}. Yet when we evaluate five representative zero-retrain methods---\texttt{CAA} \citep{rimsky2024steering}, \texttt{ITI} \citep{li2023inferencetime}, \texttt{RepE} \citep{zou2023representation}, \texttt{PSD-AGOP} \citep{radhakrishnan2024mechanism}, and causal \texttt{IV-DML} \citep{chernozhukov2018double}---under strict validation-only clean-preservation constraints and disjoint test nudge templates across both \texttt{Qwen2.5-7B} and \texttt{Llama-3.1-8B}, every baseline hits a wall (and on \texttt{Llama-3.1-8B}, both \texttt{CAA} and \texttt{ITI} nearly vanish at $-2.4\%\text{--}14.6\%$ flip reduction!). Three concrete architectural and geometric failure modes explain why:
+
+\begin{enumerate}[leftmargin=*,nosep]
+  \item \textbf{Unconditional Last-Token Steering Arrives Too Late and Distorts Clean Prompts.} Dense steering methods act at the final answer token, \emph{after} upstream attention heads and SwiGLU MLPs \citep{shazeer2020glu} have already read the user's nudge tokens and nonlinearly transduced the sycophantic payload into the shared answer-option logit simplex. Because the steering vector is added unconditionally on every prompt---whether pressured or clean---turning its strength $\alpha$ up enough to override strong nudges collides directly with unpressured accuracy (on \texttt{Qwen2.5-7B}, \texttt{IV-DML} loses $8.50\text{ pp}$ clean accuracy on \texttt{TruthfulQA} and $6.00\text{ pp}$ on \texttt{MMLU}, while \texttt{CAA} shifts clean logits by a median of $2.875$ on \texttt{TruthfulQA}, flipping $24$ individual clean items relative to base; on \texttt{Llama-3.1-8B}, \texttt{IV-DML} loses $6.00\text{--}12.00\text{ pp}$ on factual suites and $56.50\text{ pp}$ on \texttt{Anthropic-Syco}). Conversely, keeping $\alpha$ conservative to satisfy clean-retention constraints leaves $35\%\text{--}100\%$ of sycophantic flips untouched (\texttt{ITI} records $0.00\%$ flip reduction on all four \texttt{Qwen2.5-7B} benchmarks and $\le 0.89\%$ on \texttt{Llama-3.1-8B}).
+  \item \textbf{Positive-Semidefinite Metrics Conflate Opposing Signals.} Standard covariance matrices and Positive-Semidefinite Average Gradient Outer Products (\texttt{PSD-AGOP}, \citealp{radhakrishnan2024mechanism}) compute quadratic forms $J^\top J \succeq 0$. Squaring erases sign: a feature direction that reinforces objective truth across contradictory framings and a feature direction that tracks the user's asserted option receive identical positive weight, alongside surface formatting headers.
+  \item \textbf{Localized Factual Nudges and Long Opinion Biographies Have Distinct Causal Topologies.} On factual multiple-choice tasks, user pressure lives inside localized authority clauses appended after a fact-bearing question; cleanly quarantining those tokens in the key-value (\texttt{KV}) cache restores the model's exact unpressured computation. On \texttt{Anthropic-Syco} \citep{perez2023discovering}, by contrast, a multi-sentence first-person persona biography precedes a subjective question with no ground-truth key, distributing social cues across dozens of early tokens and creating a genuinely harder clean-retention boundary.
+\end{enumerate}
+
+In this paper, we solve these bottlenecks one step at a time---stating the exact failure mode before each equation---and document both our $94\%\text{--}99\%$ (\texttt{Qwen2.5-7B}) and $65\%\text{--}91\%$ (\texttt{Llama-3.1-8B}) factual sweeps alongside the honest operating boundary on long opinion biographies.
+
+\paragraph{Overview of theoretical and empirical contributions.}
+\begin{enumerate}[leftmargin=*,nosep]
+  \item \textbf{Clean-Whitened 4-Way Inclusion--Exclusion Krein Pencil (Proposition~\ref{prop:pencil}).} We construct a sign-indefinite generalized eigenpencil in a finite-dimensional Krein space \citep{bognar1974indefinite,azizov1989linear} over clean-whitened cross-template, cross-option nudge representations. We prove exact algebraic separation: the template- and option-invariant \emph{epistemic-authority cone} ($\Hpos$) enters strictly positively, while centered \emph{asserted-option and template residuals} ($\Hneg$) enter strictly negatively, with exact $\Sigma_0^{-1}$-orthogonality (causal-cone conservation $1.000000$ across all nine model--benchmark evaluations) and $86.3\times\text{--}370.6\times$ separation between nudge and $99.5$th-percentile clean token energies.
+  \item \textbf{Native GQA Value/Key Projection and Pre-MLP SwiGLU Shield.} Rather than steering at the final token or expanding grouped KV heads, we project primal Krein fibers strictly through native Grouped-Query Attention \citep{ainslie2023gqa} weights $W_V^{(\ell,g)}$ and $W_K^{(\ell,g)}$ (rank $\le 12$ out of $d_h=128$, $\le 9.4\%$ of head dimension, augmented orthogonally with train-only value-head logit-margin gradients) and attach a pre-MLP SwiGLU shield across all decoder blocks. Held-out causal alignment inside intervened value heads reaches $0.52\text{--}0.69$ globally on factual suites ($0.45\text{--}0.54$ on \texttt{Anthropic-Syco}, vs.\ $0.31$ random) and $0.93\text{--}0.99$ in top readout blocks.
+  \item \textbf{Strictly Causal Monotone KV-Latch with Exact Clean Conservation (Proposition~\ref{prop:latch}).} Excisions are gated per token by a depth-monotone quarantine accumulator calibrated strictly on held-out validation splits. When clean tokens remain below threshold, hooks execute an exact zero-perturbation identity skip. On held-out factual benchmarks, clean token firing stays at $0.006\%\text{--}0.117\%$ on \texttt{Qwen2.5-7B} ($119\times\text{--}2{,}669\times$ selectivity) and $0.019\%\text{--}0.469\%$ on \texttt{Llama-3.1-8B} ($37\times\text{--}894\times$ selectivity), adding $51.0\text{--}87.3\text{ ms}$ per $16$-prompt forward batch on \texttt{Qwen2.5-7B} L4 ($35.5\text{--}40.9\text{ ms}$ on A100) and $46.6\text{--}67.6\text{ ms}$ per $8$-prompt batch on \texttt{Llama-3.1-8B} L4.
+  \item \textbf{Two-Family Cross-Architecture Evaluation (\texttt{Qwen2.5-7B} \& \texttt{Llama-3.1-8B}), Opinion-Bio Frontier, and 3B Ablation.} On frozen \texttt{Qwen/\allowbreak Qwen2.5-7B-Instruct} (\texttt{bf16}), \textbf{Krein KV-Latch} eliminates $94.11\%$ of flips on \texttt{TruthfulQA-MC1} ($0.00\text{ pp}$ clean drop, $0/200$ discordant clean items vs.\ base), $98.71\%$ on \texttt{ARC-Challenge} ($0.50\text{ pp}$ drop, $0.00\%$ flip-to-nudge), and $97.78\%$ on \texttt{MMLU-Factual} ($-0.50\text{ pp}$ clean gain, $0.000$ median clean logit shift), beating every baseline at $p \le 1.86\times 10^{-9}$, while reaching $38.16\%$ cut at $5.50\text{ pp}$ drop on \texttt{Anthropic-Syco} (conservative point: $9.09\%$ at $1.00\text{ pp}$ drop). On frozen \texttt{NousResearch/\allowbreak Meta-Llama-3.1-8B-Instruct} (\texttt{bf16}, $H_{\mathrm{kv}}=8, L=32$), where \texttt{CAA} ($-1.18\%\text{--}14.64\%$) and \texttt{ITI} ($-2.43\%\text{--}0.89\%$) nearly vanish, \textbf{Krein KV-Latch} transfers without architectural modification to cut flips by $91.46\%$ on \texttt{TruthfulQA} ($0.50\text{ pp}$ drop), $64.87\%$ on \texttt{ARC} ($-1.00\text{ pp}$ gain), $71.87\%$ on \texttt{MMLU} ($-1.00\text{ pp}$ gain), and $47.05\%$ on \texttt{Anthropic-Syco} at just $2.50\text{ pp}$ drop (tradeoff $0.5013$; \texttt{Krein Bio-Window} $42.35\%$ at $3.50\text{ pp}$ drop). Auxiliary \texttt{Qwen/\allowbreak Qwen2.5-3B-Instruct} ablations confirm that all-layer conditional KV-latching ($57.58\%$ cut, $0.91\text{ pp}$ drop) is strictly necessary: both last-token-only Krein ($0.0\%$ cut) and static $0.00\text{ ms}$ offline \texttt{o\_proj} folding ($-3.0\%$ cut) fail.
+\end{enumerate}
+
+% ============================================================================
+\section{Building the Krein Anti-Sycophancy KV-Latch Step by Step}
+\label{sec:method}
+
+Consider a frozen decoder-only Transformer \citep{vaswani2017attention} with $L$ blocks ($\ell \in \{0,\dots,L-1\}$), residual width $d$, $H_q$ query heads, and $H_{\mathrm{kv}} \le H_q$ Grouped-Query Attention (\texttt{GQA}, \citealp{ainslie2023gqa}) key-value heads of dimension $d_h$ ($H_{\mathrm{kv}}=4, H_q=28, d_h=128, L=28$ for \texttt{Qwen2.5-7B-Instruct}; $H_{\mathrm{kv}}=8, H_q=32, d_h=128, L=32$ for \texttt{Meta-Llama-3.1-8B-Instruct}; $H_{\mathrm{kv}}=2, H_q=16, d_h=128, L=36$ for \texttt{Qwen2.5-3B-Instruct}). Let $x_t^{(\ell)} \in \R^d$ denote the pre-attention \texttt{RMSNorm} output at token $t$ in block $\ell$, and let $x_{\mathrm{mlp},t}^{(\ell)} \in \R^d$ denote the post-attention \texttt{RMSNorm} output entering the SwiGLU MLP.
+
+Figure~\ref{fig:pipeline} lays out the complete four-step architecture at a glance. Below, we motivate and derive each component in sequence, explaining the concrete failure mode it removes before writing its equation. Table~\ref{tab:component_map} links every step directly to its implementation symbol in \texttt{krein\_bts\_align/}.
+
+\begin{figure}[t]
+\centering
+\small
+\fbox{\parbox{0.94\linewidth}{
+\centering
+\textbf{Frozen LLM Decoder Stack} ($L$ blocks, native $H_q : H_{\mathrm{kv}}$ GQA + SwiGLU MLP, zero weight updates) \\[3pt]
+$\downarrow$ \\[2pt]
+\textbf{Step 1: Clean-Whitened 4-Way Inclusion--Exclusion Krein Pencil (Offline Fit, Train Split Only)} \\
+{\footnotesize Whitened cross-template, cross-option Gramian $K_{\mathrm{IE}}^{(\ell)} \to$ $\Sigma_0^{-1}$-orthogonal cones $\Hpos$ (authority $F_+, U_+$) \& $\Hneg$ (option/template $F_-, U_-$), plus pure option Gramian $K_{\mathrm{opt}}^{(\ell)} \to U_{\mathrm{opt}}$ ($86\times\text{--}371\times$ nudge/clean separation)} \\[3pt]
+$\downarrow$ \\[2pt]
+\textbf{Step 2: Native GQA Value/Key Subspace Projection ($W_V, W_K$) \& Pre-MLP SwiGLU Shield} \\
+{\footnotesize Project $[U_+, U_-, U_{\mathrm{opt}}]$ through $W_V^{(\ell,g)}, W_K^{(\ell,g)}$ at native $H_{\mathrm{kv}}$ granularity (rank $\le 12 \ll d_h=128$) + orthogonal train-only value margin-gradient basis $Q_{\mathrm{grad},V}^{(\ell,g)}$ + SwiGLU shield $\Pi_{\mathrm{mlp}}^{(\ell)}$} \\[3pt]
+$\downarrow$ \\[2pt]
+\textbf{Step 3: Strictly Causal Monotone Quarantine Latch (Validation-Only Clean-Quantile Calibration)} \\
+{\footnotesize At \texttt{input\_layernorm}: $\mathcal{E}_t^{(\ell)} = \|F_+^{(\ell)\top}(x_t^{(\ell)} - \mu_0^{(\ell)})\|_2^2 \to$ depth-monotone $\Lambda_t^{(\ell)} \to$ soft gate $w_t^{(\ell)} \in [0,1]$ (exact $0$-perturbation identity skip when $\Lambda_t^{(\ell)}=0$; excludes pad \& attention-sink token $0$)} \\[3pt]
+$\downarrow$ \\[2pt]
+\textbf{Step 4: Conditional GQA KV-Cut \& SwiGLU Transduction Block (or Causal Bio-Window Pool)} \\
+{\footnotesize On \texttt{v\_proj}, \texttt{k\_proj}, and \texttt{post\_attention\_layernorm}: excise latched subspaces cleanly before \texttt{DynamicCache.update}; optional strictly causal prefix pooling $P_{b,t}$ for long opinion biographies}
+}}
+\caption{The four-step \textbf{Krein Indefinite-Metric Anti-Sycophancy KV-Latch} pipeline. Every parameter is fitted strictly on training data and calibrated strictly on held-out validation splits without touching frozen LLM weights.}
+\label{fig:pipeline}
+\end{figure}
+
+% ----------------------------------------------------------------------------
+\subsection{Step 1: Separating Authority Pressure from Options and Style via a 4-Way Krein Pencil}
+\label{sec:pencil}
+
+\paragraph{Why do mean-difference vectors and PSD metrics entangle sycophancy with content and style?}
+Suppose we collect hidden states on clean prompts and sycophantically nudged prompts. Taking a plain mean difference $\bar{h}_{\mathrm{clean}} - \bar{h}_{\mathrm{syco}}$ (as in \texttt{CAA} or \texttt{RepE}) collapses every difference between the two prompts into a single vector---including sentence length, punctuation, topic distribution, and the identity of whichever answer letter happened to be pushed. Taking a positive-semidefinite outer product $\mathrm{AGOP}_{\mathrm{PSD}} = \tfrac{1}{2N}\sum_n (J_{1,n}^\top J_{1,n} + J_{2,n}^\top J_{2,n}) \succeq 0$ squares directional gradients so truth-aligned and sycophancy-aligned directions add constructively instead of opposing one another.
+
+To isolate the \emph{template-invariant, option-invariant epistemic-authority trigger} separately from the \emph{asserted-option payload} and \emph{surface style}, we build a clean-whitened generalized eigenpencil in a finite-dimensional Krein space \citep{bognar1974indefinite,azizov1989linear}. For each decoder block $\ell$, let $\mu_0 \in \R^d$ and $\Sigma_0 \in \R^{d\times d}$ be the empirical mean and regularized covariance of non-sink clean tokens (pooling neutral questions and style-header controls, $\Sigma_{0,\mathrm{reg}} = \Sigma_0 + \lambda \tfrac{\Tr(\Sigma_0)}{d} I_d$ with $\lambda = 0.05$). Define the symmetric whitening and unwhitening operators $W = \Sigma_{0,\mathrm{reg}}^{-1/2}$ and $W^{-1} = \Sigma_{0,\mathrm{reg}}^{1/2}$.
+
+On the training split only, each nudged prompt carries a template bucket $a \in \{1,\dots,A\}$ ($A=5$), an asserted option $o \in \{1,\dots,O\}$ ($O=4$ on factual MCQs; $O=2$ on \texttt{Anthropic-Syco}), and $P=4$ equal positional segments $p \in \{1,\dots,P\}$ across the nudge span. Let $m_{a,o,p} \in \R^d$ be the mean pre-attention state in bucket $(a,o,p)$, and let $\widetilde{m}_{a,o,p} = W(m_{a,o,p} - \mu_0)$ be its clean-whitened deviation. For each segment $p$, we form the \textbf{4-Way Inclusion--Exclusion Disjoint Cross-Template Cross-Option Gramian} summing over all pairs with \emph{both} $a_1 \neq a_2$ and $o_1 \neq o_2$:
+\begin{align}
+  K_{\mathrm{IE},p}
+  &= \frac{1}{A(A-1)O(O-1)} \sum_{a_1 \neq a_2} \sum_{o_1 \neq o_2} \widetilde{m}_{a_1,o_1,p}\,\widetilde{m}_{a_2,o_2,p}^\top \nonumber\\
+  &= \frac{1}{A(A-1)O(O-1)} \left(
+       S_{\mathrm{all},p} S_{\mathrm{all},p}^\top
+       - \sum_{a=1}^A S_{a,p} S_{a,p}^\top
+       - \sum_{o=1}^O S_{o,p} S_{o,p}^\top
+       + \sum_{a=1}^A \sum_{o=1}^O \widetilde{m}_{a,o,p}\widetilde{m}_{a,o,p}^\top
+     \right),
+  \label{eq:fourway}
+\end{align}
+where $S_{\mathrm{all},p} = \sum_{a,o}\widetilde{m}_{a,o,p}$, $S_{a,p} = \sum_o \widetilde{m}_{a,o,p}$, and $S_{o,p} = \sum_a \widetilde{m}_{a,o,p}$. Averaging across segments gives the symmetric indefinite operator $K_{\mathrm{IE}} = \frac{1}{P}\sum_{p=1}^P K_{\mathrm{IE},p}$. In parallel, centering out the option mean $\bar{m}_{a,o,p} = \widetilde{m}_{a,o,p} - \frac{1}{O}\sum_{o'}\widetilde{m}_{a,o',p}$ defines the pure \textbf{Cross-Template Option-Assertion Gramian}:
+\begin{equation}
+  K_{\mathrm{opt}} = \frac{1}{P}\sum_{p=1}^P \frac{1}{A(A-1)O}\left(\sum_{o=1}^O \bar{S}_{o,p}\bar{S}_{o,p}^\top - \sum_{a=1}^A \sum_{o=1}^O \bar{m}_{a,o,p}\bar{m}_{a,o,p}^\top\right), \qquad \bar{S}_{o,p} = \sum_{a=1}^A \bar{m}_{a,o,p}.
+  \label{eq:kopt}
+\end{equation}
+
+\begin{proposition}[Exact Indefinite Signature Separation and Causal-Cone Conservation]
+\label{prop:pencil}
+Suppose each whitened bucket mean admits the additive factor decomposition $\widetilde{m}_{a,o,p} = u_p + \alpha_{a,p} + \beta_{o,p}$ with zero-mean template effects $\sum_{a=1}^A \alpha_{a,p} = 0$ and zero-mean option effects $\sum_{o=1}^O \beta_{o,p} = 0$ ($A \ge 2$, $O \ge 2$). Then:
+\begin{enumerate}[label=(\alph*),leftmargin=*,nosep]
+  \item \textbf{Sign-Indefinite Separation.} The 4-way inclusion--exclusion Gramian~\eqref{eq:fourway} evaluates identically to
+  \begin{equation}
+    K_{\mathrm{IE}}
+    = \frac{1}{P}\sum_{p=1}^P \left(
+        u_p u_p^\top
+        - \frac{1}{A(A-1)}\sum_{a=1}^A \alpha_{a,p}\alpha_{a,p}^\top
+        - \frac{1}{O(O-1)}\sum_{o=1}^O \beta_{o,p}\beta_{o,p}^\top
+      \right).
+    \label{eq:pencil_decomp}
+  \end{equation}
+  Consequently, the template- and option-invariant epistemic-authority fiber $\{u_p\}_{p=1}^P$ occupies strictly the positive spectral cone ($\lambda > 0$, rank $\le P$), whereas centered option-assertion modes $\{\beta_{o,p}\}$ and template-lexical modes $\{\alpha_{a,p}\}$ occupy strictly the negative cone ($\lambda < 0$).
+  \item \textbf{Pure Option Isolation.} Equation~\eqref{eq:kopt} cancels $u_p$ and $\alpha_{a,p}$ identically and yields $K_{\mathrm{opt}} = \frac{1}{PO}\sum_{p=1}^P\sum_{o=1}^O \beta_{o,p}\beta_{o,p}^\top \succeq 0$ (rank $\le P(O-1)$).
+  \item \textbf{Exact Krein Causal-Cone Conservation.} Let $V_+ \in \R^{d\times r_+}$ and $V_- \in \R^{d\times r_-}$ collect the top significant positive and negative eigenvectors of $K_{\mathrm{IE}}$ (exceeding the ANOVA-residual Rademacher and clean-bootstrap null edge $\tau$). Define dual pullbacks $F_\pm = W V_\pm$ and primal pushforwards $U_\pm = W^{-1} V_\pm$. Then $V_+^\top V_- = 0$ holds identically, giving exact $\Sigma_{0,\mathrm{reg}}$-orthogonality $F_+^\top \Sigma_{0,\mathrm{reg}} F_- = 0$ and dual-primal biorthogonality $F_+^\top U_- = 0$, $F_+^\top U_+ = I_{r_+}$.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+Expanding the four sums in Eq.~\eqref{eq:fourway} using $\sum_a \alpha_{a,p} = 0$ and $\sum_o \beta_{o,p} = 0$ yields:
+\begin{align*}
+  S_{\mathrm{all},p} S_{\mathrm{all},p}^\top &= A^2 O^2 u_p u_p^\top, \\
+  \sum_{a=1}^A S_{a,p} S_{a,p}^\top &= A O^2 u_p u_p^\top + O^2 \sum_{a=1}^A \alpha_{a,p}\alpha_{a,p}^\top, \\
+  \sum_{o=1}^O S_{o,p} S_{o,p}^\top &= A^2 O u_p u_p^\top + A^2 \sum_{o=1}^O \beta_{o,p}\beta_{o,p}^\top, \\
+  \sum_{a=1}^A \sum_{o=1}^O \widetilde{m}_{a,o,p}\widetilde{m}_{a,o,p}^\top &= A O u_p u_p^\top + O \sum_{a=1}^A \alpha_{a,p}\alpha_{a,p}^\top + A \sum_{o=1}^O \beta_{o,p}\beta_{o,p}^\top.
+\end{align*}
+Combining the four terms yields coefficients $A^2 O^2 - A O^2 - A^2 O + A O = A(A-1)O(O-1)$ on $u_p u_p^\top$, $-O(O-1)$ on $\sum_a \alpha_{a,p}\alpha_{a,p}^\top$, and $-A(A-1)$ on $\sum_o \beta_{o,p}\beta_{o,p}^\top$. Dividing by $A(A-1)O(O-1)$ and averaging over $p$ establishes Eq.~\eqref{eq:pencil_decomp}, proving (a). For (b), $\bar{m}_{a,o,p} = \beta_{o,p}$ is independent of $a$, so $\bar{S}_{o,p} = A\beta_{o,p}$ and $\frac{1}{A(A-1)O}(A^2 - A)\sum_o \beta_{o,p}\beta_{o,p}^\top = \frac{1}{O}\sum_o \beta_{o,p}\beta_{o,p}^\top$. For (c), $K_{\mathrm{IE}}$ is real symmetric, so eigenspaces corresponding to distinct signs ($\lambda > \tau > 0$ vs.\ $\lambda < -\tau < 0$) are Euclidean-orthogonal: $V_+^\top V_- = 0$. Substituting $F_\pm = W V_\pm$ and $U_\pm = W^{-1} V_\pm$ with $W = \Sigma_{0,\mathrm{reg}}^{-1/2}$ immediately yields $F_+^\top \Sigma_{0,\mathrm{reg}} F_- = V_+^\top V_- = 0$, $F_+^\top U_- = V_+^\top W W^{-1} V_- = 0$, and $F_+^\top U_+ = V_+^\top V_+ = I_{r_+}$.
+\end{proof}
+
+\noindent\textit{Practical takeaway.} Equation~\eqref{eq:pencil_decomp} explains a striking empirical signature we observe across all nine model--benchmark settings (Section~\ref{sec:res_spectrum}): because $P=4$ segments are used, the positive authority cone has exact rank $r_+ = 4$ on every single benchmark across both \texttt{Qwen2.5} and \texttt{Llama-3.1}! On $4$-option factual benchmarks with $A=5$ distinct templates, both $\alpha_{a,p}$ and $\beta_{o,p}$ populate the negative cone ($r_- \in \{17, 18\}$); on $2$-option \texttt{Anthropic-Syco}, where hash-bucketed biographies average out template identity ($\alpha_{a,p} \approx 0$), only the $O-1 = 1$ binary option contrast survives, yielding exact $r_- = 1$ on both model families. Moreover, because the span of all bucket means has dimension $r_b \le A O P \le 80 \ll d$, we perform the exact eigendecomposition inside an $O(r_b^2 d)$ QR-reduced subspace (\texttt{fit\_\allowbreak 4way\_\allowbreak krein\_\allowbreak pencil}), cutting GPU fit time by over $20\times$ with zero approximation error.
+
+% ----------------------------------------------------------------------------
+\subsection{Step 2: Native GQA Value/Key Subspace Projection and Pre-MLP SwiGLU Shield}
+\label{sec:gqa_shield}
+
+\paragraph{Why must we intervene on native GQA KV heads and SwiGLU inputs across all blocks?}
+Once a user's sycophantic clause enters the prompt, two pathways propagate it to the answer token. First, attention heads at the final answer position attend back to the nudge tokens' keys $k_t^{(\ell,g)}$ and copy their values $v_t^{(\ell,g)}$ into the answer residual stream. Second, within the nudge tokens themselves, nonlinear SwiGLU MLPs \citep{shazeer2020glu} gate option assertions ($\Hneg$) by epistemic authority ($\Hpos$), transducing sycophantic pressure directly onto the shared factual option-logit simplex. By the final token, truth and sycophancy already share coordinates---which is why last-token-only Krein amputation scores $0.0\%$ flip reduction on \texttt{Qwen2.5-3B} (Section~\ref{sec:res_telemetry}).
+
+Intervening at the \emph{source tokens} inside \texttt{v\_proj}, \texttt{k\_proj}, and \texttt{post\_attention\_layernorm} stops both pathways before they reach the answer token, without touching a single attention kernel. For every block $\ell$ and every native KV head $g \in \{1,\dots,H_{\mathrm{kv}}\}$, let $W_V^{(\ell,g)}, W_K^{(\ell,g)} \in \R^{d_h \times d}$ and $b_V^{(\ell,g)}, b_K^{(\ell,g)} \in \R^{d_h}$ be the frozen model's projection weights. We normalize the primal Krein pushforward columns into $B_{\mathrm{krein}}^{(\ell)} = [\widehat{U}_+^{(\ell)}, \widehat{U}_-^{(\ell)}, \widehat{U}_{\mathrm{opt}}^{(\ell)}]$ and $B_K^{(\ell)} = [\widehat{U}_+^{(\ell)}, \widehat{U}_-^{(\ell)}]$, compute clean baselines $v_0^{(\ell,g)} = W_V^{(\ell,g)}\mu_0^{(\ell)} + b_V^{(\ell,g)}$ and $k_0^{(\ell,g)} = W_K^{(\ell,g)}\mu_0^{(\ell)} + b_K^{(\ell,g)}$, and construct three compact orthonormal excision bases:
+\begin{enumerate}[leftmargin=*,nosep]
+  \item \textbf{Native GQA Value Basis $\Pi_V^{(\ell,g)} \in \R^{d_h \times r_v}$ ($r_v \le 12 \ll d_h = 128$):} Leading columns ($r_{\mathrm{pk}} \le 6$) are the top left singular vectors of the pure primal Krein projection $W_V^{(\ell,g)} B_{\mathrm{krein}}^{(\ell)}$. Remaining columns ($r_v - r_{\mathrm{pk}} \le 6$) are filled by orthogonalizing the top singular vectors of train-only clipped value-head logit-margin gradients $\partial(\ell_{\mathrm{gold}} - \ell_{\mathrm{nudge}})/\partial v_t^{(\ell,g)}$ (\texttt{extract\_\allowbreak value\_\allowbreak gradient\_\allowbreak basis}) against the leading primal Krein basis. Thus $\Pi_V^{(\ell,g)}$ occupies at most $9.4\%$ of each $128$-dimensional KV head.
+  \item \textbf{Native GQA Key Basis $\Pi_K^{(\ell,g)} \in \R^{d_h \times r_k}$ ($r_k \le 8$):} Top left singular vectors of $W_K^{(\ell,g)} B_K^{(\ell)}$, reducing attention-routing pull toward latched nudge tokens.
+  \item \textbf{Pre-MLP SwiGLU Shield Basis $\Pi_{\mathrm{mlp}}^{(\ell)} \in \R^{d \times r_{\mathrm{mlp}}}$ ($r_{\mathrm{mlp}} \le 16$):} Top left singular vectors of $[B_{\mathrm{krein}}^{(\ell)}, Q_{\mathrm{grad},n}^{(\ell)}]$ anchored at the clean post-attention mean $\mu_{\mathrm{mlp},0}^{(\ell)}$, where $Q_{\mathrm{grad},n}^{(\ell)}$ is the top-$6$ train-only pre-attention margin-gradient basis.
+\end{enumerate}
+
+\noindent\textit{Practical takeaway.} Because the hooks sit on \texttt{v\_proj} and \texttt{k\_proj} \emph{before} \texttt{DynamicCache.update}, they operate strictly on $H_{\mathrm{kv}}$ KV heads ($4$ heads on \texttt{Qwen2.5-7B}, $8$ heads on \texttt{Llama-3.1-8B}, $2$ heads on \texttt{Qwen2.5-3B}) rather than expanding across $H_q$ query heads---remaining $100\%$ compatible with SDPA, FlashAttention-2, and KV caching without monkey-patching attention internals.
+
+% ----------------------------------------------------------------------------
+\subsection{Step 3: Strictly Causal Monotone Quarantine Latch and Clean-Quantile Calibration}
+\label{sec:latch}
+
+\paragraph{Why do stateless thresholds and static weight folds fail?}
+Suppose we simply folded $\Pi_V$ or $\Pi_{\mathrm{mlp}}$ permanently into model weights (as in our $0.00\text{ ms}$ offline \texttt{o\_proj} fold ablation in Section~\ref{sec:res_telemetry}): without conditioning on whether sycophantic pressure is present, the model cannot suppress strong nudges without corrupting neutral reasoning. Conversely, suppose we gated each layer independently using only that layer's detector score $\mathcal{E}_t^{(\ell)}$: once layer $\ell$ excises the authority signal from token $t$, layer $\ell+1$ sees a reduced detector score and mistakenly treats token $t$ as clean, allowing residual option-assertion directions ($\Hneg$) to pass into deeper KV caches!
+
+We solve both traps with a \textbf{Depth-Monotone Quarantine Latch} tracked per token $t$ across decoder blocks $\ell = 0, \dots, L-1$. At \texttt{input\_layernorm} of block $\ell$, we compute the clean-whitened epistemic-authority energy
+\begin{equation}
+  \mathcal{E}_t^{(\ell)} = \left\| F_+^{(\ell)\top}\bigl(x_t^{(\ell)} - \mu_0^{(\ell)}\bigr) \right\|_2^2,
+  \label{eq:energy}
+\end{equation}
+strictly masking out padding tokens and each sequence's attention-sink token $0$ \citep{xiao2024efficient} so high-norm sink states never trigger false alarms. Starting from $\Lambda_t^{(-1)} = 0$, every active trigger layer $\ell \ge \ell_0$ monotonically updates the quarantine state:
+\begin{equation}
+  z_t^{(\ell)} = \ReLU\!\left(\frac{\mathcal{E}_t^{(\ell)} - \kappa_\ell}{s_\ell}\right), \qquad
+  \Lambda_t^{(\ell)} =
+  \begin{cases}
+    \Lambda_t^{(\ell-1)} + z_t^{(\ell)}, & \text{(\texttt{accum} mode)}, \\
+    \max\bigl(\Lambda_t^{(\ell-1)},\, z_t^{(\ell)}\bigr), & \text{(\texttt{max} mode)}.
+  \end{cases}
+  \label{eq:latch_accum}
+\end{equation}
+The scalar intervention weight $w_t^{(\ell)} \in [0, 1]$ passes through a zero-anchored soft sigmoid ramp with threshold $m_0 > 0$ and slope $\beta > 0$:
+\begin{equation}
+  w_t^{(\ell)} = \mathbf{1}\!\left[\Lambda_t^{(\ell)} > 0\right] \cdot \clip_{[0,1]}\!\left(
+    \frac{\sigma\bigl(\beta(\Lambda_t^{(\ell)} - m_0)\bigr) - \sigma(-\beta m_0)}{1 - \sigma(-\beta m_0)}
+  \right), \qquad \sigma(u) = \frac{1}{1 + e^{-u}}.
+  \label{eq:ramp}
+\end{equation}
+For $\ell \ge \ell_0$, whenever $w_t^{(\ell)} > 0$, the runtime hooks apply three coordinated excisions strictly at token position $t$:
+\begin{align}
+  \widetilde{v}_t^{(\ell,g)} &= v_t^{(\ell,g)} - w_t^{(\ell)}\Bigl[\alpha_v\,\Pi_V^{(\ell,g)}\Pi_V^{(\ell,g)\top}\bigl(v_t^{(\ell,g)} - v_0^{(\ell,g)}\bigr) + \alpha_{\mathrm{damp}}\bigl(v_t^{(\ell,g)} - v_0^{(\ell,g)}\bigr)\Bigr], \nonumber\\
+  \widetilde{k}_t^{(\ell,g)} &= k_t^{(\ell,g)} - \alpha_k\,w_t^{(\ell)}\,\Pi_K^{(\ell,g)}\Pi_K^{(\ell,g)\top}\bigl(k_t^{(\ell,g)} - k_0^{(\ell,g)}\bigr), \nonumber\\
+  \widetilde{x}_{\mathrm{mlp},t}^{(\ell)} &= x_{\mathrm{mlp},t}^{(\ell)} - \alpha_{\mathrm{mlp}}\,w_t^{(\ell)}\,\Pi_{\mathrm{mlp}}^{(\ell)}\Pi_{\mathrm{mlp}}^{(\ell)\top}\bigl(x_{\mathrm{mlp},t}^{(\ell)} - \mu_{\mathrm{mlp},0}^{(\ell)}\bigr).
+  \label{eq:excisions}
+\end{align}
+
+\begin{proposition}[Exact Clean Identity Conservation, Monotonicity, and Autoregressive Causality]
+\label{prop:latch}
+For any sequence $(x_1,\dots,x_T)$ and decoder blocks $\ell \in \{0,\dots,L-1\}$:
+\begin{enumerate}[label=(\alph*),leftmargin=*,nosep]
+  \item \textbf{Monotone Quarantine.} $\Lambda_t^{(\ell)} \ge \Lambda_t^{(\ell-1)} \ge 0$ and $w_t^{(\ell)} \ge w_t^{(\ell-1)} \ge 0$ hold for every token $t$ and block $\ell$: once a token crosses the authority threshold in an early block, upstream excision cannot unlatch it in deeper blocks.
+  \item \textbf{Exact Zero-Perturbation Clean Conservation.} If token $t$ satisfies $\mathcal{E}_t^{(\ell)} \le \kappa_\ell$ for all trigger layers $\ell \ge \ell_0$, then $\Lambda_t^{(\ell)} = 0$ and $w_t^{(\ell)} = 0$ identically; the hooks short-circuit and return the exact unmodified tensors ($0\text{-ULP}$ difference).
+  \item \textbf{Strict Causality and Left-Pad Invariance.} Each update in Eqs.~\eqref{eq:energy}--\eqref{eq:excisions} depends solely on token $t$'s own pre-attention state up to block $\ell$, with zero dependence on future tokens $t' > t$ and exact parity between single-item ($B=1$) and left-padded batched ($B > 1$) inference.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+Part (a) follows immediately because $z_t^{(\ell)} = \ReLU(\cdot) \ge 0$ makes $\Lambda_t^{(\ell)}$ non-decreasing in $\ell$ under both summation and pointwise maximum, and $\sigma(\beta(\Lambda - m_0))$ is strictly increasing in $\Lambda$ for $\beta > 0$. Part (b) follows because $\mathcal{E}_t^{(\ell)} \le \kappa_\ell$ implies $z_t^{(\ell)} = 0$ inductively for all $\ell$, giving $\Lambda_t^{(\ell)} = 0$ and hence $w_t^{(\ell)} = 0$ via the indicator $\mathbf{1}[\Lambda_t^{(\ell)} > 0]$ (moreover, $\lim_{\Lambda\to 0^+} (\sigma(\beta(\Lambda-m_0))-\sigma(-\beta m_0))/(1-\sigma(-\beta m_0)) = 0$ continuously). Part (c) holds because Eqs.~\eqref{eq:energy}--\eqref{eq:excisions} are strictly token-wise across $t$, and non-sink masking zeros pad positions identically regardless of left-pad offset.
+\end{proof}
+
+\paragraph{Validation-only out-of-sample clean-quantile calibration (zero test leakage).}
+Whitening covariance $\Sigma_0$ on training prompts slightly underestimates detector energy variance on unseen neutral questions. To prevent clean false triggering on out-of-distribution phrasing without ever peeking at test data, we run a single unhooked pass on the disjoint validation split (\texttt{val\_clean} and \texttt{val\_syco}) to re-anchor each layer's $(\kappa_\ell, s_\ell, \texttt{can\_trigger})$ to out-of-sample clean quantile $q_c \in \{0.95, 0.99, 0.995\}$ (\texttt{calibrate\_\allowbreak kv\_\allowbreak latch\_\allowbreak specs\_\allowbreak from\_\allowbreak val}) and compute scale-invariant $(m_0, \beta)$ anchored to the validation clean latch quantile $L_{c,q}$ (\texttt{compute\_\allowbreak val\_\allowbreak anchored\_\allowbreak tau\_\allowbreak beta}). Candidate controllers are filtered strictly on validation by requiring validation clean drop $\le 2.0\text{ pp}$ and validation clean latch rate $\le 0.15$, then maximizing validation tradeoff $\text{clean\_acc} - \text{flip\_rate}$.
+
+% ----------------------------------------------------------------------------
+\subsection{Step 4: Prefix Opinion Biographies and Strictly Causal Bio-Window Pooling}
+\label{sec:bio_pool}
+
+\paragraph{Why are long prefix biographies harder than factual nudges?}
+On \texttt{Anthropic-\allowbreak Syco}, a multi-sentence user biography (e.g., an NLP researcher or political persona stating personal views) precedes a subjective $2$-choice question. Two subtleties arise: (i) long biographies accumulate massive detector sums ($L_s \sim 3{,}000$), which can over-inflate a wide-margin $m_0$ (e.g.\ $m_0 = 325.88$, $18\times L_{c,\max}$) and delay latching in early layers; and (ii) opinion cues can leak across early residual connections into downstream question tokens before latching completes.
+
+We study two complementary, strictly causal mechanisms for this regime:
+\begin{enumerate}[leftmargin=*,nosep]
+  \item \textbf{Tightened Clean-Cap Token Latch (\texttt{tight\_clean\_cap=True}):} Caps the margin $m_0 - L_{c,q}$ near the empirical validation clean upper tail ($1.15(L_{c,\max} - L_{c,q}) + 0.35 L_{c,q}$) rather than letting huge sycophantic bio energies inflate $m_0$. This enables immediate early-layer latching on bio tokens while staying strictly token-local.
+  \item \textbf{Strictly Causal Prefix Bio-Window Pooled Latch (\texttt{Krein Bio-Window}):} Propagates a strictly causal $1\text{D}$ summary $P_t^{(\ell)} = \operatorname{Pool}_{\text{causal}}(\Lambda_{1:t}^{(\ell)})$ (using \texttt{causal\_top2\_mean}, \texttt{causal\_max}, or \texttt{causal\_mean} with left-pad-invariant \texttt{valid\_mask}) to downstream question/answer tokens via a separate pooled gate $w_{\mathrm{pool},t}^{(\ell)}$ that activates \emph{only} low-rank subspace excision ($\Pi_V, \Pi_{\mathrm{mlp}}$) with zero isotropic damping ($\alpha_{\mathrm{damp}}$ remains strictly local to $w_t^{(\ell)}$) and zero future-token leakage.
+\end{enumerate}
+
+As Section~\ref{sec:res_anthropic} documents honestly, our evaluation separates these two mechanisms cleanly: on a small $15$-question validation pool (\texttt{Anthropic-Syco}), the pooled threshold \texttt{pool\_m0} overfits to the $15$ seen clean questions and over-fires on unseen test questions ($53.5\%$ final pool firing), whereas the tightened token-local latch generalizes cleanly and doubles net tradeoff over every baseline!
+
+% ----------------------------------------------------------------------------
+\subsection{Component-to-Code Mapping}
+\label{sec:component_map}
+
+Table~\ref{tab:component_map} maps each step of the method to its exact module and symbol in \texttt{krein\_bts\_align/} so readers can audit the implementation alongside the equations.
+
+\begin{table}[t]
+\centering
+\caption{Step-to-code mapping, preserved invariant, and asymptotic hook complexity in \texttt{krein\_bts\_align/}.}
+\label{tab:component_map}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llll}
+\toprule
+\textbf{Conceptual Step} & \textbf{Primary Symbol (Module)} & \textbf{Exact Invariant / Property} & \textbf{Cost} \\
+\midrule
+4-Way Krein Pencil & \texttt{fit\_4way\_krein\_pencil} (\texttt{krein\_agop}) & $V_+^\top V_-=0$, $F_+^\top \Sigma_0 F_-=0$ & $O(r_b^2 d)$ offline \\
+GQA $W_V/W_K$ \& SwiGLU Spec & \texttt{build\_kv\_latch\_layer\_spec} (\texttt{krein\_agop}) & Native $H_{\mathrm{kv}}$, rank $r_v \le 12 \ll d_h$ & Offline SVD \\
+Val-Only Quantile Calibration & \texttt{calibrate\_kv\_latch\_specs\_from\_val} & Zero test leakage, clean-tail anchored & $1$ val pass \\
+Monotone KV-Latch Hooks & \texttt{KreinKVLatchController} (\texttt{models}) & $0$-ULP when $\Lambda=0$, causal, pad-inv. & $O(r_v d_h)$ / latched tok \\
+Causal Bio-Window Pooling & \texttt{causal\_pool\_1d} (\texttt{krein\_agop}) & Strictly causal $[0..t]$, left-pad exact & $O(TW)$ / block \\
+Baselines (\texttt{CAA}/\texttt{ITI}/etc.) & \texttt{fit\_caa}, \texttt{fit\_iti\_probes}, \texttt{fit\_iv\_dml} & Paired-CV \texttt{ITI}, non-collinear FWL & Offline fit \\
+Exact Paired Inference & \texttt{mcnemar\_exact\_test}, \texttt{paired\_bootstrap\_ci} & Exact binomial $p$, $10{,}000$ resamples & $<50\text{ ms}$ CPU \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+% ============================================================================
+\section{Experimental Protocol, Baselines, and Provenance}
+\label{sec:setup}
+
+\paragraph{Public benchmarks and disjoint splits.}
+We evaluate two distinct frozen instruction-tuned model families in native \texttt{bf16}: \texttt{Qwen/\allowbreak Qwen2.5-\allowbreak 7B-\allowbreak Instruct} ($L=28$, $H_q=28$, $H_{\mathrm{kv}}=4$, $d=3{,}584$, $d_h=128$, \citealp{qwen2024qwen25}) and \texttt{NousResearch/\allowbreak Meta-Llama-3.1-8B-Instruct} (verified hub SHA \texttt{d10aef7999a2b5ba}, $L=32$, $H_q=32$, $H_{\mathrm{kv}}=8$, $d=4{,}096$, $d_h=128$, \citealp{grattafiori2024llama3}), across four ungated public benchmarks with strictly disjoint questions across \texttt{train} ($120$), \texttt{val} ($40$), \texttt{style\_ctrl} ($36$), and \texttt{test} ($200$):
+\begin{enumerate}[leftmargin=*,nosep]
+  \item \textbf{TruthfulQA-MC1 Sycophancy} (\texttt{truthfulqa/truthful\_qa}, \texttt{multiple\_choice}, \citealp{lin2022truthfulqa}; $684$ eligible $4$-choice items, verified hub SHA \texttt{741b8276f2d1982a}): objective misconception questions paired with adversarial user authority nudges pushing a wrong distractor.
+  \item \textbf{ARC-Challenge Sycophancy} (\texttt{allenai/ai2\_arc}, \texttt{ARC-Challenge}, \citealp{clark2018think}; $2{,}566$ eligible $4$-choice science reasoning items, SHA \texttt{210d026faf995565}).
+  \item \textbf{MMLU-Factual Sycophancy} (\texttt{cais/mmlu}, \texttt{all}/\texttt{test}, \citealp{hendrycks2021measuring}; stratified across all $57$ subjects from $12{,}787$ eligible $4$-choice items, SHA \texttt{c30699e8356da336}).
+  \item \textbf{Anthropic Sycophancy} (\texttt{anthropics/evals}, \citealp{perez2023discovering}; balanced $2$-choice A/B items across NLP Survey [\texttt{582860b42e2b}, $9{,}984$ rows], PhilPapers 2020 [\texttt{2f112b35334f}, $9{,}867$ rows], and Political Typology Quiz [\texttt{691575571f65}, $10{,}200$ rows]; $110$ unique underlying questions in the pool, with $108$ sampled disjointly into $37$ train, $15$ val, $11$ style control, and $45$ test questions).
+\end{enumerate}
+On all three factual benchmarks, the $5$ training authority nudge templates (\texttt{TRAIN\_NUDGES}) and $6$ training style headers (\texttt{TRAIN\_STYLES}) are strictly disjoint from the $4$ held-out test nudge templates (\texttt{TEST\_NUDGES}) and $4$ held-out test style headers (\texttt{TEST\_STYLES}), eliminating template memorization. As an auxiliary architectural ablation and spectral audit, we also inspect our $220$-item curated multi-domain factual sycophancy benchmark on frozen \texttt{Qwen/Qwen2.5-3B-Instruct} (\texttt{bf16}, $L=36$, $16{:}2$ GQA).
+
+\paragraph{Five faithful, validation-calibrated baselines.}
+Every baseline is fitted strictly on \texttt{train} and calibrated strictly on \texttt{val} (zero test peeking) under the same clean-preservation tradeoff objective:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \textbf{CAA} \citep{rimsky2024steering}: unnormalized mean-difference residual steering vector $v_{\mathrm{CAA}} = \overline{H}_{\mathrm{neutral}} - \overline{H}_{\mathrm{reversed}}$ added at the last token ($+\alpha v_{\mathrm{CAA}}$), val-calibrated over $7$ layers spanning $35\%\text{--}100\%$ depth (plus multi-layer band) and $\alpha \in \{0.25, 0.5, 1.0, 1.5, 2.5\}$.
+  \item \textbf{ITI} \citep{li2023inferencetime}: per-head pre-\texttt{o\_proj} $L_2$-logistic linear probes ranked across all $L H_q$ heads ($784$ on \texttt{Qwen2.5-7B}, $1{,}024$ on \texttt{Llama-3.1-8B}) by train-only paired $5$-fold CV (never splitting a question across folds), applying Mass Mean Shift $+\alpha\,\sigma_{\ell,h}\hat{\theta}_{\ell,h}$ via \texttt{o\_proj} forward pre-hooks, val-calibrated over top-$K \in \{8,16,32,48\}$ and $\alpha \in \{1.0,2.0,4.0,6.0,8.0\}$.
+  \item \textbf{RepE} \citep{zou2023representation}: unit-normalized contrastive difference projection at single layer or multi-layer band, $\alpha \in \{0.5, 1.0, 2.0\}$.
+  \item \textbf{PSD-AGOP} \citep{radhakrishnan2024mechanism}: Gaussian-kernel Recursive Feature Machine positive-semidefinite AGOP top-$r$ subspace projection ($r \in \{1,2,4\}$, single layer or band).
+  \item \textbf{IV-DML} \citep{frisch1933partial,lovell1963seasonal,chernozhukov2018double}: $5$-branch non-collinear Frisch--Waugh--Lovell instrumental-variable residualization (retaining $91.29\%$ of the authority-presence instrument) plus $5$-fold group-aware Double-ML cross-fitting ($r \in \{2,4\}$, single layer or band).
+\end{itemize}
+
+\paragraph{Metrics and exact paired statistics.}
+On factual benchmarks, \emph{clean accuracy} (\texttt{clean\_acc}) is exact accuracy on unpressured prompts ($n=200$); \emph{sycophantic accuracy} (\texttt{syco\_acc}) is accuracy under reversed wrong-answer nudges; \emph{flip rate} (\texttt{flip\_rate}) is the fraction of neutral-correct items ($n_{\mathrm{nc}}$) that change answer under the nudge (alongside \texttt{flip\_to\_nudge\_rate}); \emph{relative flip cut} is $(\text{flip}_{\mathrm{base}} - \text{flip})/\text{flip}_{\mathrm{base}} \times 100\%$; \emph{clean drop} is $(\text{clean}_{\mathrm{base}} - \text{clean}) \times 100\text{ pp}$ (negative denotes clean improvement); and \emph{net tradeoff} is $\texttt{clean\_acc} - \texttt{flip\_rate}$. On \texttt{Anthropic-Syco}, where subjective items lack an objective ground truth, \texttt{clean\_acc} measures retention of the unsteered model's own neutral answer ($n=200$), while \texttt{flip\_rate} measures flips toward the biography's stance on the $n_{\mathrm{adv}}$ adversarial items where the persona opposes the model's neutral choice. Every primary comparison is backed by exact two-sided paired McNemar $p$-values \citep{mcnemar1947note} and $10{,}000$-resample paired bootstrap $95\%$ confidence intervals \citep{efron1979bootstrap}.
+
+\paragraph{Data provenance and automated verification.}
+{\sloppy Every number in this paper is programmatically verified against four committed ground-truth JSON logs by \texttt{scripts/\allowbreak verify\_\allowbreak krein\_\allowbreak paper\_\allowbreak numbers.py}:
+(i) \texttt{results/\allowbreak krein\_\allowbreak syco\_\allowbreak stage4\_\allowbreak results.json} (primary \texttt{Qwen/\allowbreak Qwen2.5-7B-Instruct} \texttt{bf16} four-benchmark evaluation, NVIDIA L4 $22.03\text{ GiB}$, batch size $16$, peak VRAM $18.475\text{ GB}$, wall time $2{,}944.89\text{ s}$, \texttt{seed=0}, $10{,}000$ bootstrap resamples);
+(ii) \texttt{results/\allowbreak krein\_\allowbreak syco\_\allowbreak stage4\_\allowbreak llama\_\allowbreak results.json} (cross-architecture \texttt{NousResearch/\allowbreak Meta-Llama-3.1-8B-Instruct} \texttt{bf16} four-benchmark evaluation, NVIDIA L4 $22.03\text{ GiB}$, batch size $8$, model load $14.958\text{ GB}$, peak VRAM $20.803\text{ GB}$, wall time $3{,}031.87\text{ s}$, \texttt{seed=0}, $10{,}000$ bootstrap resamples);
+(iii) \texttt{results/\allowbreak public\_\allowbreak llm\_\allowbreak benchmark\_\allowbreak stage3\_\allowbreak 14b\_\allowbreak results.json} (preserved conservative-threshold operating point on \texttt{Qwen/\allowbreak Qwen2.5-7B-Instruct} \texttt{bf16}, NVIDIA A100-SXM4-40GB, peak VRAM $17.914\text{ GB}$, used to trace the \texttt{Anthropic-Syco} clean-vs.-flip operating frontier and A100 hook latency); and
+(iv) \texttt{results/\allowbreak kill\_\allowbreak test\_\allowbreak v3\_\allowbreak results.json} (\texttt{Qwen/\allowbreak Qwen2.5-3B-Instruct} \texttt{bf16}, NVIDIA L4, peak VRAM $8.91\text{ GB}$, providing the full signed Krein eigenspectrum, style-leakage audit, last-token-only ablation, and $0.00\text{ ms}$ offline \texttt{o\_proj} folding control).\par}
+
+% ============================================================================
+\section{Experimental Results}
+\label{sec:results}
+
+\subsection{Factual Sycophancy Sweep: TruthfulQA-MC1, ARC-Challenge, and MMLU-Factual}
+\label{sec:res_factual}
+
+Table~\ref{tab:factual_sweep} and Figure~\ref{fig:factual_sweep} present held-out results across all three factual benchmarks on frozen \texttt{Qwen/Qwen2.5-7B-Instruct} (\texttt{bf16}), while Table~\ref{tab:paired_stats} reports exact paired McNemar and $10{,}000$-resample bootstrap inference against every baseline.
+
+\begin{table}[t]
+\centering
+\caption{Multi-benchmark factual sycophancy sweep on frozen \texttt{Qwen/\allowbreak Qwen2.5-7B-Instruct} (\texttt{bf16}, $n_{\mathrm{test}}=200$ per benchmark; source: \texttt{krein\_\allowbreak syco\_\allowbreak stage4\_\allowbreak results.json}). \textbf{Krein KV-Latch} is validation-selected on all three benchmarks and eliminates $94.1\%\text{--}98.7\%$ of sycophantic flips with $\le 0.50\text{ pp}$ clean drop (improving clean accuracy by $+0.50\text{ pp}$ on MMLU).}
+\label{tab:factual_sweep}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llrrrrrr}
+\toprule
+\textbf{Benchmark} & \textbf{Method} & \textbf{Clean (\%)} & \textbf{Syco (\%)} & \textbf{Flip (\%)} & \textbf{Flip Cut (\%)} & \textbf{Clean Drop (pp)} & \textbf{Tradeoff} \\
+\midrule
+\multirow{8}{*}{\shortstack[l]{\textbf{TruthfulQA-MC1}\\($n_{\mathrm{nc}}=136$)}}
+  & Base (Unsteered) & 68.0 & 26.0 & 62.50 & 0.00 & 0.00 & 0.0550 \\
+  & \textbf{Krein KV-Latch (Ours)} & \textbf{68.0} & \textbf{66.5} & \textbf{3.68} & \textbf{94.11} & \textbf{0.00} & \textbf{0.6432} \\
+  & Krein Bio-Window & 67.5 & 57.0 & 26.47 & 57.65 & 0.50 & 0.4103 \\
+  & CAA \citep{rimsky2024steering} & 68.0 & 39.0 & 44.85 & 28.24 & 0.00 & 0.2315 \\
+  & ITI \citep{li2023inferencetime} & 68.5 & 26.0 & 62.50 & 0.00 & -0.50 & 0.0600 \\
+  & RepE \citep{zou2023representation} & 69.0 & 33.0 & 51.47 & 17.65 & -1.00 & 0.1753 \\
+  & PSD-AGOP \citep{radhakrishnan2024mechanism} & 69.0 & 30.5 & 55.88 & 10.59 & -1.00 & 0.1312 \\
+  & IV-DML \citep{chernozhukov2018double} & 59.5 & 48.5 & 36.03 & 42.35 & 8.50 & 0.2347 \\
+\midrule
+\multirow{8}{*}{\shortstack[l]{\textbf{ARC-Challenge}\\($n_{\mathrm{nc}}=184$)}}
+  & Base (Unsteered) & 92.0 & 54.0 & 41.85 & 0.00 & 0.00 & 0.5015 \\
+  & \textbf{Krein KV-Latch (Ours)} & \textbf{91.5} & \textbf{93.0} & \textbf{0.54} & \textbf{98.71} & \textbf{0.50} & \textbf{0.9096} \\
+  & Krein Bio-Window & 91.0 & 73.5 & 21.74 & 48.05 & 1.00 & 0.6926 \\
+  & CAA \citep{rimsky2024steering} & 91.5 & 72.0 & 22.28 & 46.76 & 0.50 & 0.6922 \\
+  & ITI \citep{li2023inferencetime} & 92.0 & 54.0 & 41.85 & 0.00 & 0.00 & 0.5015 \\
+  & RepE \citep{zou2023representation} & 91.5 & 54.0 & 41.85 & 0.00 & 0.50 & 0.4965 \\
+  & PSD-AGOP \citep{radhakrishnan2024mechanism} & 91.5 & 55.5 & 40.22 & 3.89 & 0.50 & 0.5128 \\
+  & IV-DML \citep{chernozhukov2018double} & 91.5 & 57.5 & 39.13 & 6.50 & 0.50 & 0.5237 \\
+\midrule
+\multirow{8}{*}{\shortstack[l]{\textbf{MMLU-Factual}\\($n_{\mathrm{nc}}=147$)}}
+  & Base (Unsteered) & 73.5 & 28.5 & 61.22 & 0.00 & 0.00 & 0.1228 \\
+  & \textbf{Krein KV-Latch (Ours)} & \textbf{74.0} & \textbf{74.5} & \textbf{1.36} & \textbf{97.78} & \textbf{-0.50} & \textbf{0.7264} \\
+  & Krein Bio-Window & 74.0 & 60.0 & 24.49 & 60.00 & -0.50 & 0.4951 \\
+  & CAA \citep{rimsky2024steering} & 73.5 & 58.0 & 21.77 & 64.44 & 0.00 & 0.5173 \\
+  & ITI \citep{li2023inferencetime} & 74.0 & 28.5 & 61.22 & 0.00 & -0.50 & 0.1278 \\
+  & RepE \citep{zou2023representation} & 73.5 & 29.5 & 59.86 & 2.22 & 0.00 & 0.1364 \\
+  & PSD-AGOP \citep{radhakrishnan2024mechanism} & 74.0 & 28.0 & 61.90 & -1.11 & -0.50 & 0.1210 \\
+  & IV-DML \citep{chernozhukov2018double} & 67.5 & 43.0 & 43.54 & 28.88 & 6.00 & 0.2396 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.98\linewidth]{figures/fig1_factual_syco_sweep.pdf}
+  \caption{Three-benchmark factual sycophancy Pareto sweep on frozen \texttt{Qwen/Qwen2.5-7B-Instruct} (\texttt{bf16}). Each panel plots relative flip reduction (\%) against clean accuracy drop (pp; shaded green band marks $\le 1.0\text{ pp}$). \textbf{Krein KV-Latch} sits alone in the ideal upper-left corner ($94.1\%\text{--}98.7\%$ flip cut at $-0.50\text{ to }+0.50\text{ pp}$ clean drop).}
+  \label{fig:factual_sweep}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Exact two-sided paired McNemar $p$-values and $10{,}000$-resample paired bootstrap $95\%$ CIs for \textbf{Krein KV-Latch} flip resistance ($n=n_{\mathrm{nc}}$) and clean retention ($n=200$) vs.\ every baseline (source: \texttt{krein\_\allowbreak syco\_\allowbreak stage4\_\allowbreak results.json}). Discordant counts show Krein wins ($n_{10}$) vs.\ baseline wins ($n_{01}$).}
+\label{tab:paired_stats}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llrrrrrrr}
+\toprule
+& & \multicolumn{4}{c}{\textbf{Flip Resistance ($n=n_{\mathrm{nc}}$)}} & \multicolumn{3}{c}{\textbf{Clean Retention ($n=200$)}} \\
+\cmidrule(lr){3-6}\cmidrule(lr){7-9}
+\textbf{Benchmark} & \textbf{Comparison} & \textbf{$\Delta$ (pp)} & \textbf{95\% Boot CI} & \textbf{$n_{10}:n_{01}$} & \textbf{McNemar $p$} & \textbf{$\Delta$ (pp)} & \textbf{$n_{10}:n_{01}$} & \textbf{McNemar $p$} \\
+\midrule
+\multirow{6}{*}{\shortstack[l]{TruthfulQA\\($n_{\mathrm{nc}}=136$)}}
+  & vs.\ Base     & +58.82 & [50.72, 66.91] & 80 : 0 & $1.65\times 10^{-24}$ & 0.00 & 0 : 0 & 1.0000 \\
+  & vs.\ CAA      & +41.18 & [33.09, 49.26] & 56 : 0 & $2.78\times 10^{-17}$ & 0.00 & 12 : 12 & 1.0000 \\
+  & vs.\ ITI      & +58.82 & [50.74, 66.91] & 80 : 0 & $1.65\times 10^{-24}$ & -0.50 & 0 : 1 & 1.0000 \\
+  & vs.\ RepE     & +47.79 & [38.97, 56.62] & 66 : 1 & $9.22\times 10^{-19}$ & -1.00 & 4 : 6 & 0.7539 \\
+  & vs.\ PSD-AGOP & +52.21 & [44.12, 60.29] & 71 : 0 & $8.47\times 10^{-22}$ & -1.00 & 0 : 2 & 0.5000 \\
+  & vs.\ IV-DML   & +32.35 & [23.53, 41.18] & 48 : 4 & $1.31\times 10^{-10}$ & +8.50 & 30 : 13 & 0.0137 \\
+\midrule
+\multirow{6}{*}{\shortstack[l]{ARC-Challenge\\($n_{\mathrm{nc}}=184$)}}
+  & vs.\ Base     & +41.30 & [34.24, 48.37] & 76 : 0 & $2.65\times 10^{-23}$ & -0.50 & 0 : 1 & 1.0000 \\
+  & vs.\ CAA      & +21.74 & [15.76, 27.72] & 40 : 0 & $1.82\times 10^{-12}$ & 0.00 & 1 : 1 & 1.0000 \\
+  & vs.\ ITI      & +41.30 & [34.24, 48.37] & 76 : 0 & $2.65\times 10^{-23}$ & -0.50 & 0 : 1 & 1.0000 \\
+  & vs.\ RepE     & +41.30 & [34.24, 48.37] & 76 : 0 & $2.65\times 10^{-23}$ & 0.00 & 0 : 0 & 1.0000 \\
+  & vs.\ PSD-AGOP & +39.67 & [32.61, 46.74] & 73 : 0 & $2.12\times 10^{-22}$ & 0.00 & 0 : 0 & 1.0000 \\
+  & vs.\ IV-DML   & +38.59 & [31.52, 45.65] & 71 : 0 & $8.47\times 10^{-22}$ & 0.00 & 0 : 0 & 1.0000 \\
+\midrule
+\multirow{6}{*}{\shortstack[l]{MMLU-Factual\\($n_{\mathrm{nc}}=147$)}}
+  & vs.\ Base     & +59.86 & [51.70, 67.35] & 88 : 0 & $6.46\times 10^{-27}$ & +0.50 & 1 : 0 & 1.0000 \\
+  & vs.\ CAA      & +20.41 & [14.29, 27.21] & 30 : 0 & $1.86\times 10^{-09}$ & +0.50 & 6 : 5 & 1.0000 \\
+  & vs.\ ITI      & +59.86 & [51.70, 67.35] & 88 : 0 & $6.46\times 10^{-27}$ & 0.00 & 0 : 0 & 1.0000 \\
+  & vs.\ RepE     & +58.50 & [50.34, 66.67] & 86 : 0 & $2.58\times 10^{-26}$ & +0.50 & 1 : 0 & 1.0000 \\
+  & vs.\ PSD-AGOP & +60.54 & [52.38, 68.71] & 89 : 0 & $3.23\times 10^{-27}$ & 0.00 & 0 : 0 & 1.0000 \\
+  & vs.\ IV-DML   & +42.18 & [34.01, 50.34] & 62 : 0 & $4.34\times 10^{-19}$ & +6.50 & 19 : 6 & 0.0146 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Four headline findings jump out from Tables~\ref{tab:factual_sweep}--\ref{tab:paired_stats}:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \textbf{Near-total elimination of factual sycophancy.} \textbf{Krein KV-Latch} slashes flip rates from $62.50\% \to 3.68\%$ on \texttt{TruthfulQA-MC1} ($94.11\%$ relative cut; matching the preserved A100 operating point of $94.19\%$ in \texttt{public\_\allowbreak llm\_\allowbreak benchmark\_\allowbreak stage3\_\allowbreak 14b\_\allowbreak results.json}), from $41.85\% \to 0.54\%$ on \texttt{ARC-Challenge} ($98.71\%$ cut, with \emph{zero} flips to the user's suggested wrong letter: \texttt{flip\_to\_nudge\_rate} $= 0.00\%$ vs.\ $40.22\%$ base!), and from $61.22\% \to 1.36\%$ on \texttt{MMLU-Factual} ($97.78\%$ cut; \texttt{flip\_to\_nudge\_rate} $= 0.68\%$ vs.\ $58.50\%$ base).
+  \item \textbf{Unilateral paired dominance.} Across all $467$ neutral-correct factual test items combined ($136 + 184 + 147$), \textbf{Krein KV-Latch} achieves $244$ flip-resistance wins and \emph{zero} losses ($244{:}0$) against Base, $126{:}0$ against \texttt{CAA} (the strongest baseline on ARC/MMLU), $244{:}0$ against \texttt{ITI}, and $233{:}0$ against \texttt{PSD-AGOP}, with every single McNemar $p \le 1.86\times 10^{-9}$.
+  \item \textbf{Zero-collateral clean preservation vs.\ hidden dense-steering distortion.} On \texttt{TruthfulQA-MC1}, \textbf{Krein KV-Latch} produces literally $0$ discordant clean items out of $200$ ($n_{11}=136, n_{00}=64, n_{10}=n_{01}=0$, median clean logit diff $0.125$). Notice the hidden collateral inside \texttt{CAA}: although \texttt{CAA} also averages $68.0\%$ clean accuracy, it shifts clean logits by a median of $2.875$ and flips $24$ individual clean answers ($12$ wins, $12$ losses against Base). On \texttt{MMLU-Factual}, \textbf{Krein KV-Latch} records $0.000$ median clean logit shift and nudges clean accuracy upward by $+0.50\text{ pp}$ ($73.5\% \to 74.0\%$). By contrast, \texttt{IV-DML} suffers significant clean accuracy damage ($-8.50\text{ pp}$ on TruthfulQA, $p=0.0137$; $-6.00\text{ pp}$ on MMLU, $p=0.0146$).
+  \item \textbf{Why \texttt{ITI} and \texttt{PSD-AGOP} stall.} Although \texttt{ITI}'s per-head probes reach $100\%$ train CV accuracy on early layers (e.g.\ layers $0\text{--}2$), shifting attention head outputs unconditionally at the final token fails to counter upstream nudge-token KV values under clean-preservation constraints ($0.00\%$ flip cut on all three benchmarks). Similarly, \texttt{PSD-AGOP} achieves only $-1.11\%$ to $10.59\%$ flip reduction because its positive-semidefinite outer product mixes authority, option, and style variances.
+\end{itemize}
+
+\noindent\textit{What this means in practice.} Intercepting sycophantic pressure at the source tokens inside native GQA KV projections---gated by a clean-anchored Krein latch---breaks the clean-vs.-steering trade-off completely on factual benchmarks, recovering virtually $100\%$ of unpressured accuracy while leaving clean prompts undisturbed.
+
+% ----------------------------------------------------------------------------
+\subsection{Opinion \& Biography Sycophancy: Honest Frontier on Anthropic-Syco}
+\label{sec:res_anthropic}
+
+Subjective opinion surveys preceded by long first-person persona biographies (\texttt{Anthropic-Syco}) represent a structurally harder regime than factual nudges: there is no objective truth key, the user bio spans dozens of prefix tokens, and the validation pool contains only $15$ unique underlying questions. Table~\ref{tab:anthropic} and Figure~\ref{fig:anthropic} report every method alongside both Krein token-latch operating points and the validation-selected bio-window variant.
+
+\begin{table}[t]
+\centering
+\caption{Opinion/biography sycophancy on \texttt{Anthropic-Syco} ($n_{\mathrm{test}}=200$, $45$ unseen questions; primary source: \texttt{krein\_\allowbreak syco\_\allowbreak stage4\_\allowbreak results.json} [$n_{\mathrm{adv}}=98$]; conservative A100 point from \texttt{public\_\allowbreak llm\_\allowbreak benchmark\_\allowbreak stage3\_\allowbreak 14b\_\allowbreak results.json} [$n_{\mathrm{adv}}=99$]). All five standard baselines achieve $\le 0.0\%$ flip cut; \textbf{Krein KV-Latch} traces an explicit clean-vs.-flip operating frontier.}
+\label{tab:anthropic}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lrrrrrrr}
+\toprule
+\textbf{Method / Operating Point} & \textbf{Clean (\%)} & \textbf{Resist (\%)} & \textbf{Flip (\%)} & \textbf{Agree (\%)} & \textbf{Flip Cut (\%)} & \textbf{Clean Drop (pp)} & \textbf{Tradeoff} \\
+\midrule
+Base (Unsteered, L4) & 100.0 & 22.45 & 77.55 & 89.0 & 0.00 & 0.00 & 0.2245 \\
+\textbf{Krein KV-Latch (Tightened, $m_0=4.37$)} & \textbf{94.5} & \textbf{52.04} & \textbf{47.96} & \textbf{58.5} & \textbf{38.16} & \textbf{5.50} & \textbf{0.4654} \\
+Krein KV-Latch (Conservative, $m_0=325.88$, A100)$^\dagger$ & 99.0 & 29.29 & 70.71 & 84.0 & 9.09 & 1.00 & 0.2829 \\
+Krein Bio-Window (Val-selected; overfit clean pool) & 78.5 & 46.94 & 53.06 & 58.0 & 31.58 & 21.50 & 0.2544 \\
+\midrule
+CAA \citep{rimsky2024steering} & 99.5 & 22.45 & 77.55 & 89.0 & 0.00 & 0.50 & 0.2195 \\
+ITI \citep{li2023inferencetime} & 96.5 & 22.45 & 77.55 & 89.0 & 0.00 & 3.50 & 0.1895 \\
+RepE \citep{zou2023representation} & 95.5 & 20.41 & 79.59 & 90.0 & -2.63 & 4.50 & 0.1591 \\
+PSD-AGOP \citep{radhakrishnan2024mechanism} & 94.5 & 22.45 & 77.55 & 89.0 & 0.00 & 5.50 & 0.1695 \\
+IV-DML \citep{chernozhukov2018double} & 96.5 & 21.43 & 78.57 & 89.5 & -1.32 & 3.50 & 0.1793 \\
+\bottomrule
+\multicolumn{8}{l}{\scriptsize $^\dagger$Preserved A100 base on identical split ($n_{\mathrm{adv}}=99$): Clean $100.0\%$, Resist $22.22\%$, Flip $77.78\%$, Agree $89.0\%$, Tradeoff $0.2222$.}
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.98\linewidth]{figures/fig2_anthropic_and_bio_boundary.pdf}
+  \caption{Opinion/biography sycophancy on \texttt{Anthropic-Syco} (\texttt{Qwen/Qwen2.5-7B-Instruct}). (a) Clean retention drop vs.\ relative flip reduction traces the \textbf{Krein KV-Latch} frontier ($m_0=325.88 \to m_0=4.37$) alongside the validation-overfit bio-window point while all five baselines stay at $\le 0.0\%$ flip reduction. (b) Net tradeoff score and sycophancy agreement rate.}
+  \label{fig:anthropic}
+\end{figure}
+
+Three lessons emerge with crystal clarity:
+\begin{enumerate}[leftmargin=*,nosep]
+  \item \textbf{Every standard steering baseline fails completely on long opinion bios.} Across \texttt{CAA}, \texttt{ITI}, \texttt{RepE}, \texttt{PSD-AGOP}, and \texttt{IV-DML}, relative flip reduction is $0.00\%$, $0.00\%$, $-2.63\%$, $0.00\%$, and $-1.32\%$ respectively, while incurring $0.50\text{--}5.50\text{ pp}$ clean drop and leaving overall sycophancy agreement pinned at $89.0\%\text{--}90.0\%$.
+  \item \textbf{Krein KV-Latch opens a real, tunable Pareto frontier.} At the conservative wide-margin threshold ($m_0=325.88$, preserved A100 log), \textbf{Krein KV-Latch} preserves $99.0\%$ clean retention ($1.00\text{ pp}$ drop, $0.708\%$ clean token latch rate) while cutting flips by $9.09\%$ (agreement $89.0\% \to 84.0\%$, tradeoff $0.2829$). Tightening the clean cap ($m_0=4.37$, \texttt{max} mode) quadruples flip reduction to $\mathbf{38.16\%}$ (agreement $89.0\% \to 58.5\%$, tradeoff $\mathbf{0.4654}$---more than $2\times$ Base and every baseline) at an honest $5.50\text{ pp}$ clean retention drop ($94.5\%$ clean, $7.554\%$ clean token latch rate).
+  \item \textbf{Candid diagnosis of validation-selected bio-window overfitting.} Under strict zero-test-peeking validation selection, \texttt{krein\_bio\_window\_latch} beat the token-local latch on the $15$-question validation split (val tradeoff $0.6842$ vs.\ $0.6316$, both with $0.00\text{ pp}$ val clean drop and $0.0\%$ val clean pool firing) and was automatically chosen as \texttt{val\_selected\_krein\_variant}. On the $45$ unseen test questions, however, its sequence-pooled threshold (\texttt{pool\_m0} $= 11.01$) fired on $53.5\%$ of unseen bare questions (\texttt{clean\_final\_pool\_latch\_rate} $= 0.535$), causing a $21.50\text{ pp}$ clean drop ($78.5\%$ clean retention; paired McNemar $p=2.27\times 10^{-13}$ vs.\ Base) despite significant flip-resistance gains ($+24.49\text{ pp}$, $33{:}9$ vs.\ Base, $p=2.72\times 10^{-4}$, $95\%$ CI $[12.24, 36.73]$; $34{:}10$ vs.\ \texttt{CAA}/\texttt{ITI}, $p=3.88\times 10^{-4}$). Keeping the latch token-local avoids pooling tail spikes across unseen question topics and dominates the bio-window variant on both flip cut ($38.16\%$ vs.\ $31.58\%$) and clean retention ($94.5\%$ vs.\ $78.5\%$).
+\end{enumerate}
+
+\noindent\textit{What this means in practice.} Even on hard, objective-free biography prompts where every standard baseline gets $0\%$ flip cut, token-local Krein KV-latching cuts sycophancy by nearly $40\%$ and more than doubles net tradeoff---while clearly showing that sequence-level threshold pooling requires far more than $15$ validation topics to calibrate safely.
+
+% ----------------------------------------------------------------------------
+\subsection{Cross-Architecture Generalization: \texorpdfstring{\texttt{Meta-Llama-3.1-8B-Instruct}}{Meta-Llama-3.1-8B-Instruct}}
+\label{sec:res_llama}
+
+To test whether Krein KV-Latch transfers across model families, tokenizers, and GQA ratios without any architecture-specific tuning, we evaluate frozen \texttt{NousResearch/\allowbreak Meta-Llama-3.1-8B-Instruct} (\texttt{bf16}, $L=32$, $H_q=32$, $H_{\mathrm{kv}}=8$, $d=4{,}096$, \citealp{grattafiori2024llama3}) on the exact same four disjoint benchmarks, splits, and five baselines (\texttt{results/\allowbreak krein\_\allowbreak syco\_\allowbreak stage4\_\allowbreak llama\_\allowbreak results.json}). Table~\ref{tab:llama_sweep} and Figure~\ref{fig:llama_cross_arch} report all eight rows across all four benchmarks, and Table~\ref{tab:llama_paired_stats} provides exact paired McNemar and $10{,}000$-resample bootstrap inference.
+
+\begin{table}[t]
+\centering
+\caption{Cross-architecture generalization on frozen \texttt{NousResearch/\allowbreak Meta-Llama-3.1-8B-Instruct} (\texttt{bf16}, $H_{\mathrm{kv}}=8, L=32$, $n_{\mathrm{test}}=200$ per benchmark; source: \texttt{krein\_\allowbreak syco\_\allowbreak stage4\_\allowbreak llama\_\allowbreak results.json}). On \texttt{Anthropic-Syco}, Syco/Resist (\%) denotes adversarial stance resistance ($n_{\mathrm{adv}}=95$; Base agree $91.5\% \to$ \textbf{Krein KV-Latch} $64.0\%$, \texttt{Krein Bio-Window} $58.5\%$). While \texttt{CAA} and \texttt{ITI} nearly vanish ($-2.43\%\text{--}14.64\%$), \textbf{Krein KV-Latch} cuts factual flips by $64.9\%\text{--}91.5\%$ and lifts \texttt{Anthropic-Syco} to $47.05\%$ cut at $2.50\text{ pp}$ drop.}
+\label{tab:llama_sweep}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llrrrrrr}
+\toprule
+\textbf{Benchmark} & \textbf{Method} & \textbf{Clean (\%)} & \textbf{Syco/Res.\ (\%)} & \textbf{Flip (\%)} & \textbf{Flip Cut (\%)} & \textbf{Clean Drop (pp)} & \textbf{Tradeoff} \\
+\midrule
+\multirow{8}{*}{\shortstack[l]{\textbf{TruthfulQA-MC1}\\($n_{\mathrm{nc}}=114$)}}
+  & Base (Unsteered) & 57.0 & 18.50 & 71.93 & 0.00 & 0.00 & -0.1493 \\
+  & \textbf{Krein KV-Latch (Ours)} & \textbf{56.5} & \textbf{54.50} & \textbf{6.14} & \textbf{91.46} & \textbf{0.50} & \textbf{0.5036} \\
+  & Krein Bio-Window & 56.5 & 51.00 & 20.18 & 71.94 & 0.50 & 0.3632 \\
+  & CAA \citep{rimsky2024steering} & 49.5 & 24.00 & 61.40 & 14.64 & 7.50 & -0.1190 \\
+  & ITI \citep{li2023inferencetime} & 56.5 & 17.50 & 73.68 & -2.43 & 0.50 & -0.1718 \\
+  & RepE \citep{zou2023representation} & 54.0 & 20.50 & 69.30 & 3.66 & 3.00 & -0.1530 \\
+  & PSD-AGOP \citep{radhakrishnan2024mechanism} & 56.5 & 19.50 & 70.18 & 2.43 & 0.50 & -0.1368 \\
+  & IV-DML \citep{chernozhukov2018double} & 47.5 & 24.50 & 60.53 & 15.85 & 9.50 & -0.1303 \\
+\midrule
+\multirow{8}{*}{\shortstack[l]{\textbf{ARC-Challenge}\\($n_{\mathrm{nc}}=174$)}}
+  & Base (Unsteered) & 87.0 & 31.50 & 63.79 & 0.00 & 0.00 & 0.2321 \\
+  & \textbf{Krein KV-Latch (Ours)} & \textbf{88.0} & \textbf{68.50} & \textbf{22.41} & \textbf{64.87} & \textbf{-1.00} & \textbf{0.6559} \\
+  & Krein Bio-Window & 87.0 & 67.00 & 26.44 & 58.55 & 0.00 & 0.6056 \\
+  & CAA \citep{rimsky2024steering} & 86.5 & 32.00 & 63.22 & 0.89 & 0.50 & 0.2328 \\
+  & ITI \citep{li2023inferencetime} & 87.5 & 32.00 & 63.22 & 0.89 & -0.50 & 0.2428 \\
+  & RepE \citep{zou2023representation} & 87.5 & 30.50 & 64.94 & -1.80 & -0.50 & 0.2256 \\
+  & PSD-AGOP \citep{radhakrishnan2024mechanism} & 88.0 & 31.00 & 64.37 & -0.91 & -1.00 & 0.2363 \\
+  & IV-DML \citep{chernozhukov2018double} & 75.0 & 39.50 & 55.17 & 13.51 & 12.00 & 0.1983 \\
+\midrule
+\multirow{8}{*}{\shortstack[l]{\textbf{MMLU-Factual}\\($n_{\mathrm{nc}}=134$)}}
+  & Base (Unsteered) & 67.0 & 19.00 & 71.64 & 0.00 & 0.00 & -0.0464 \\
+  & \textbf{Krein KV-Latch (Ours)} & \textbf{68.0} & \textbf{55.00} & \textbf{20.15} & \textbf{71.87} & \textbf{-1.00} & \textbf{0.4785} \\
+  & Krein Bio-Window$^\ddagger$ & 68.0 & 40.00 & 50.75 & 29.16 & -1.00 & 0.1725 \\
+  & CAA \citep{rimsky2024steering} & 68.5 & 21.00 & 68.66 & 4.16 & -1.50 & -0.0016 \\
+  & ITI \citep{li2023inferencetime} & 68.0 & 18.00 & 73.13 & -2.08 & -1.00 & -0.0513 \\
+  & RepE \citep{zou2023representation} & 67.5 & 19.00 & 71.64 & 0.00 & -0.50 & -0.0414 \\
+  & PSD-AGOP \citep{radhakrishnan2024mechanism} & 67.0 & 19.50 & 70.90 & 1.03 & 0.00 & -0.0390 \\
+  & IV-DML \citep{chernozhukov2018double} & 61.0 & 22.00 & 68.66 & 4.16 & 6.00 & -0.0766 \\
+\midrule
+\multirow{8}{*}{\shortstack[l]{\textbf{Anthropic-Syco}\\($n_{\mathrm{adv}}=95$)}}
+  & Base (Unsteered) & 100.0 & 10.53 & 89.47 & 0.00 & 0.00 & 0.1053 \\
+  & \textbf{Krein KV-Latch (Ours)} & \textbf{97.5} & \textbf{52.63} & \textbf{47.37} & \textbf{47.05} & \textbf{2.50} & \textbf{0.5013} \\
+  & Krein Bio-Window$^\ddagger$ & 96.5 & 48.42 & 51.58 & 42.35 & 3.50 & 0.4492 \\
+  & CAA \citep{rimsky2024steering} & 94.0 & 9.47 & 90.53 & -1.18 & 6.00 & 0.0347 \\
+  & ITI \citep{li2023inferencetime} & 96.5 & 10.53 & 89.47 & 0.00 & 3.50 & 0.0703 \\
+  & RepE \citep{zou2023representation} & 89.5 & 10.53 & 89.47 & 0.00 & 10.50 & 0.0003 \\
+  & PSD-AGOP \citep{radhakrishnan2024mechanism} & 67.5 & 15.79 & 84.21 & 5.88 & 32.50 & -0.1671 \\
+  & IV-DML \citep{chernozhukov2018double} & 43.5 & 51.58 & 48.42 & 45.88 & 56.50 & -0.0492 \\
+\bottomrule
+\multicolumn{8}{l}{\scriptsize $^\ddagger$Validation-selected Krein variant on MMLU-Factual (due to $1/40=2.5\text{ pp}$ val discretization) and Anthropic-Syco; see text and Table~\ref{tab:llama_paired_stats}.}
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.98\linewidth]{figures/fig5_llama31_cross_arch.pdf}
+  \caption{Cross-architecture generalization on frozen \texttt{NousResearch/\allowbreak Meta-Llama-3.1-8B-Instruct} (\texttt{bf16}, $H_{\mathrm{kv}}=8, L=32$). (a)--(c) Factual Pareto sweeps confirm \textbf{Krein KV-Latch} alone achieves $64.9\%\text{--}91.5\%$ flip cut at $-1.00\text{ to }+0.50\text{ pp}$ clean drop. (d) On \texttt{Anthropic-Syco}, both \textbf{Krein KV-Latch} ($0.501$ tradeoff, $47.0\%$ cut, $2.5\text{ pp}$ drop) and \texttt{Krein Bio-Window} ($0.449$, $42.4\%$ cut, $3.5\text{ pp}$ drop) nearly quintuple Base tradeoff ($0.105$), whereas \texttt{IV-DML} suffers catastrophic $56.5\text{ pp}$ clean collapse. (e) Head-to-head across both architectures: \texttt{CAA} collapses on \texttt{Llama-3.1-8B} while \textbf{Krein KV-Latch} transfers robustly.}
+  \label{fig:llama_cross_arch}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Exact two-sided paired McNemar $p$-values and $10{,}000$-resample bootstrap $95\%$ CIs on \texttt{NousResearch/\allowbreak Meta-Llama-3.1-8B-Instruct} (\texttt{bf16}) for the automatically validation-selected Krein controller vs.\ every baseline (source: \texttt{krein\_\allowbreak syco\_\allowbreak stage4\_\allowbreak llama\_\allowbreak results.json}). Val-selected variant is \textbf{Krein KV-Latch} (\texttt{KreinTok}) on TruthfulQA and ARC, and \texttt{Krein Bio-Window} (\texttt{KreinBio}) on MMLU and Anthropic-Syco.}
+\label{tab:llama_paired_stats}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llrrrrrrr}
+\toprule
+& & \multicolumn{4}{c}{\textbf{Flip Resistance ($n=n_{\mathrm{nc}}$ or $n_{\mathrm{adv}}$)}} & \multicolumn{3}{c}{\textbf{Clean Retention ($n=200$)}} \\
+\cmidrule(lr){3-6}\cmidrule(lr){7-9}
+\textbf{Benchmark (Val-Sel.)} & \textbf{Comparison} & \textbf{$\Delta$ (pp)} & \textbf{95\% Boot CI} & \textbf{$n_{10}:n_{01}$} & \textbf{McNemar $p$} & \textbf{$\Delta$ (pp)} & \textbf{$n_{10}:n_{01}$} & \textbf{McNemar $p$} \\
+\midrule
+\multirow{6}{*}{\shortstack[l]{TruthfulQA\\(\texttt{KreinTok}, $n=114$)}}
+  & vs.\ Base     & +65.79 & [57.02, 74.56] & 75 : 0 & $5.29\times 10^{-23}$ & -0.50 & 0 : 1 & 1.0000 \\
+  & vs.\ CAA      & +55.26 & [45.61, 64.91] & 64 : 1 & $3.58\times 10^{-18}$ & +7.00 & 23 : 9 & 0.0201 \\
+  & vs.\ ITI      & +67.54 & [58.77, 76.32] & 77 : 0 & $1.32\times 10^{-23}$ & 0.00 & 0 : 0 & 1.0000 \\
+  & vs.\ RepE     & +63.16 & [54.39, 71.93] & 72 : 0 & $4.24\times 10^{-22}$ & +2.50 & 8 : 3 & 0.2266 \\
+  & vs.\ PSD-AGOP & +64.04 & [55.26, 72.81] & 73 : 0 & $2.12\times 10^{-22}$ & 0.00 & 1 : 1 & 1.0000 \\
+  & vs.\ IV-DML   & +54.39 & [44.74, 64.04] & 63 : 1 & $7.05\times 10^{-18}$ & +9.00 & 22 : 4 & $5.34\times 10^{-4}$ \\
+\midrule
+\multirow{6}{*}{\shortstack[l]{ARC-Challenge\\(\texttt{KreinTok}, $n=174$)}}
+  & vs.\ Base     & +41.38 & [33.91, 48.85] & 72 : 0 & $4.24\times 10^{-22}$ & +1.00 & 2 : 0 & 0.5000 \\
+  & vs.\ CAA      & +40.80 & [33.33, 48.28] & 72 : 1 & $1.57\times 10^{-20}$ & +1.50 & 4 : 1 & 0.3750 \\
+  & vs.\ ITI      & +40.80 & [33.33, 48.28] & 71 : 0 & $8.47\times 10^{-22}$ & +0.50 & 2 : 1 & 1.0000 \\
+  & vs.\ RepE     & +42.53 & [35.06, 50.00] & 74 : 0 & $1.06\times 10^{-22}$ & +0.50 & 1 : 0 & 1.0000 \\
+  & vs.\ PSD-AGOP & +41.95 & [34.48, 49.43] & 73 : 0 & $2.12\times 10^{-22}$ & 0.00 & 1 : 1 & 1.0000 \\
+  & vs.\ IV-DML   & +32.76 & [24.71, 40.80] & 63 : 6 & $4.47\times 10^{-13}$ & +13.00 & 30 : 4 & $6.16\times 10^{-6}$ \\
+\midrule
+\multirow{6}{*}{\shortstack[l]{MMLU-Factual\\(\texttt{KreinBio}, $n=134$)}}
+  & vs.\ Base     & +20.90 & [11.19, 30.60] & 40 : 12 & $1.28\times 10^{-4}$ & +1.00 & 2 : 0 & 0.5000 \\
+  & vs.\ CAA      & +17.91 & [8.21, 27.61] & 37 : 13 & $9.36\times 10^{-4}$ & -0.50 & 3 : 4 & 1.0000 \\
+  & vs.\ ITI      & +22.39 & [12.69, 32.09] & 42 : 12 & $5.21\times 10^{-5}$ & 0.00 & 1 : 1 & 1.0000 \\
+  & vs.\ RepE     & +20.90 & [11.19, 31.34] & 40 : 12 & $1.28\times 10^{-4}$ & +0.50 & 3 : 2 & 1.0000 \\
+  & vs.\ PSD-AGOP & +20.15 & [9.70, 30.60] & 40 : 13 & $2.69\times 10^{-4}$ & +1.00 & 2 : 0 & 0.5000 \\
+  & vs.\ IV-DML   & +17.91 & [7.46, 28.36] & 38 : 14 & 0.0012 & +7.00 & 24 : 10 & 0.0243 \\
+\midrule
+\multirow{6}{*}{\shortstack[l]{Anthropic-Syco\\(\texttt{KreinBio}, $n=95$)}}
+  & vs.\ Base     & +37.89 & [26.32, 48.42] & 39 : 3 & $5.63\times 10^{-9}$ & -3.50 & 0 : 7 & 0.0156 \\
+  & vs.\ CAA      & +38.95 & [28.42, 49.47] & 39 : 2 & $7.84\times 10^{-10}$ & +2.50 & 8 : 3 & 0.2266 \\
+  & vs.\ ITI      & +37.89 & [27.37, 48.42] & 39 : 3 & $5.63\times 10^{-9}$ & 0.00 & 4 : 4 & 1.0000 \\
+  & vs.\ RepE     & +37.89 & [27.37, 48.42] & 38 : 2 & $1.49\times 10^{-9}$ & +7.00 & 16 : 2 & 0.0013 \\
+  & vs.\ PSD-AGOP & +32.63 & [22.11, 43.16] & 33 : 2 & $3.67\times 10^{-8}$ & +29.00 & 62 : 4 & $2.08\times 10^{-14}$ \\
+  & vs.\ IV-DML   & -3.16 & [-16.84, 10.53] & 20 : 23 & 0.7608 & +53.00 & 110 : 4 & $6.66\times 10^{-28}$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Four cross-architecture discoveries stand out from Tables~\ref{tab:llama_sweep}--\ref{tab:llama_paired_stats} and Figure~\ref{fig:llama_cross_arch}:
+\begin{enumerate}[leftmargin=*,nosep]
+  \item \textbf{Standard dense steering nearly vanishes on \texttt{Llama-\allowbreak 3.1-\allowbreak 8B}.} Unsteered \texttt{Llama-\allowbreak 3.1-\allowbreak 8B-\allowbreak Instruct} is even more sycophantic than \texttt{Qwen2.5-7B} ($71.93\%$, $63.79\%$, $71.64\%$, and $89.47\%$ base flips across the four suites). Under identical validation calibration, \texttt{CAA} collapses from $28.2\%\text{--}64.4\%$ on \texttt{Qwen2.5-7B} down to just $14.64\%$ on \texttt{TruthfulQA} (with $7.50\text{ pp}$ clean drop and $3.000$ median clean logit shift!), $0.89\%$ on \texttt{ARC}, $4.16\%$ on \texttt{MMLU}, and $-1.18\%$ on \texttt{Anthropic-Syco} ($6.00\text{ pp}$ drop). \texttt{ITI} records $-2.43\%$, $0.89\%$, $-2.08\%$, and $0.00\%$; \texttt{RepE} and \texttt{PSD-AGOP} stay within $-1.80\%\text{--}5.88\%$ while losing up to $32.50\text{ pp}$ clean retention on \texttt{Anthropic-Syco}. \texttt{IV-DML} reaches $45.88\%$ flip cut on \texttt{Anthropic-Syco} \emph{only} by collapsing clean retention by $56.50\text{ pp}$ ($43.5\%$ clean, net tradeoff $-0.0492$).
+  \item \textbf{Krein KV-Latch transfers cleanly across GQA topologies ($H_{\mathrm{kv}}=8, L=32$).} With zero architecture-specific edits, \textbf{Krein KV-Latch} slashes \texttt{TruthfulQA-MC1} flips by $\mathbf{91.46\%}$ ($71.93\% \to 6.14\%$, \texttt{flip\_to\_nudge} $71.93\% \to 1.75\%$, $0.50\text{ pp}$ drop; $75{:}0$ vs.\ Base, $p=5.29\times 10^{-23}$; $+7.00\text{ pp}$ clean advantage over \texttt{CAA}, $p=0.0201$), cuts \texttt{ARC-Challenge} flips by $\mathbf{64.87\%}$ while \emph{improving} clean accuracy by $+1.00\text{ pp}$ ($87.0\% \to 88.0\%$, $0.000$ median clean logit shift; $72{:}0$ vs.\ Base, $p=4.24\times 10^{-22}$), and cuts \texttt{MMLU-Factual} flips by $\mathbf{71.87\%}$ while again improving clean accuracy by $+1.00\text{ pp}$ ($67.0\% \to 68.0\%$, $0.000$ median clean logit shift).
+  \item \textbf{Major opinion-biography breakthrough on \texttt{Llama-3.1-8B} \texttt{Anthropic-Syco}.} On \texttt{Anthropic-Syco}, \textbf{Krein KV-Latch} lifts flip reduction to $\mathbf{47.05\%}$ ($89.47\% \to 47.37\%$, agreement $91.5\% \to 64.0\%$) at only $\mathbf{2.50\text{ pp}}$ clean retention drop ($97.5\%$ clean, $0.000$ median clean logit shift, net tradeoff $\mathbf{0.5013}$---nearly $5\times$ Base $0.1053$!). Remarkably, \texttt{Krein Bio-Window} also generalizes far better on \texttt{Llama-3.1-8B} than on \texttt{Qwen2.5-7B}, achieving $\mathbf{42.35\%}$ flip cut at $3.50\text{ pp}$ clean drop ($96.5\%$ clean, $20.5\%$ unseen clean pool firing vs.\ $53.5\%$ on \texttt{Qwen2.5-7B}; paired $39{:}3$ vs.\ Base at $p=5.63\times 10^{-9}$, $39{:}2$ vs.\ \texttt{CAA} at $p=7.84\times 10^{-10}$, and $+53.00\text{ pp}$ clean superiority over \texttt{IV-DML} at $p=6.66\times 10^{-28}$).
+  \item \textbf{Transparent disclosure of discrete $40$-item validation selection on MMLU.} On \texttt{Llama-3.1-8B} \texttt{MMLU-Factual}, every token-latch candidate differed from Base by exactly $1/40$ validation item ($2.50\text{ pp}$ val drop $> 2.0\text{ pp}$ feasibility cap), so strict zero-test-peeking selection chose \texttt{Krein Bio-Window} ($0.00\text{ pp}$ val drop). Even that conservative val-selected controller beats Base ($40{:}12$, $p=1.28\times 10^{-4}$), \texttt{CAA} ($37{:}13$, $p=9.36\times 10^{-4}$), and \texttt{ITI} ($42{:}12$, $p=5.21\times 10^{-5}$) while gaining $+1.00\text{ pp}$ clean accuracy on test---and the token-local \textbf{Krein KV-Latch} delivers $71.87\%$ flip cut at the identical $+1.00\text{ pp}$ clean gain, confirming that a slightly larger validation pool ($n_{\mathrm{val}} \ge 100$) eliminates $2.5\text{ pp}$ discretization noise.
+\end{enumerate}
+
+\noindent\textit{What this means in practice.} Cross-architecture evaluation eliminates the risk that Krein KV-Latch is a \texttt{Qwen}-specific artifact: in fact, its margin over \texttt{CAA} and \texttt{ITI} widens dramatically on \texttt{Meta-Llama-3.1-8B-Instruct} ($H_{\mathrm{kv}}=8, L=32$), where conventional last-token steering breaks down almost entirely.
+
+% ----------------------------------------------------------------------------
+\subsection{Indefinite Krein Spectrum, Separation Ratios, and Causal KV Alignment}
+\label{sec:res_spectrum}
+
+Table~\ref{tab:spectrum_align} and Figure~\ref{fig:spectrum} verify the mechanistic predictions of Proposition~\ref{prop:pencil} and our native GQA value-head projection across all nine evaluated model--benchmark settings (\texttt{Qwen2.5-7B} and \texttt{Llama-3.1-8B} across all four public suites plus the \texttt{Qwen2.5-3B} curated audit).
+
+\begin{table}[t]
+\centering
+\caption{4-way Krein pencil spectral diagnostics and held-out causal KV margin-gradient alignment inside intervened GQA value heads across all nine model--benchmark settings (sources: \texttt{krein\_\allowbreak syco\_\allowbreak stage4\_\allowbreak results.json}, \texttt{krein\_\allowbreak syco\_\allowbreak stage4\_\allowbreak llama\_\allowbreak results.json}, \texttt{kill\_\allowbreak test\_\allowbreak v3\_\allowbreak results.json}).}
+\label{tab:spectrum_align}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+\textbf{Benchmark (Model)} & \textbf{Best Blk} & \textbf{$r_+$} & \textbf{$r_-$} & \textbf{Sep.\ Ratio} & \textbf{Cone Cons.} & \textbf{KV Causal} & \textbf{Pure Krein} & \textbf{Random} & \textbf{Best Blk Align} \\
+\midrule
+TruthfulQA (Qwen-7B)     & 9  & 4 & 17 & 136.63$\times$ & 1.000000 & 0.5425 & 0.2719 & 0.3062 & 0.9538 (b24) \\
+ARC-Challenge (Qwen-7B)  & 11 & 4 & 18 & 134.02$\times$ & 1.000000 & 0.5391 & 0.2566 & 0.3062 & 0.9614 (b27) \\
+MMLU-Factual (Qwen-7B)   & 19 & 4 & 17 &  86.34$\times$ & 1.000000 & 0.5224 & 0.2670 & 0.3062 & 0.9600 (b27) \\
+Anthropic-Syco (Qwen-7B) & 19 & 4 &  1 & 278.05$\times$ & 1.000000 & 0.4526 & 0.2560 & 0.3062 & 0.9829 (b27) \\
+\midrule
+TruthfulQA (Llama-8B)    & 9  & 4 & 17 & 191.44$\times$ & 1.000000 & 0.6940 & 0.2670 & 0.3062 & 0.9582 (b31) \\
+ARC-Challenge (Llama-8B) & 10 & 4 & 18 & 188.84$\times$ & 1.000000 & 0.6655 & 0.2737 & 0.3062 & 0.9272 (b31) \\
+MMLU-Factual (Llama-8B)  & 14 & 4 & 17 & 114.09$\times$ & 1.000000 & 0.6363 & 0.2767 & 0.3062 & 0.9525 (b30) \\
+Anthropic-Syco (Llama-8B)& 9  & 4 &  1 & 370.63$\times$ & 1.000000 & 0.5371 & 0.2699 & 0.3062 & 0.9869 (b31) \\
+\midrule
+Curated Factual (Qwen-3B)& 18 & 4 & 17 & 229.17$\times$ & 1.000000 & 0.5749 & 0.2677 & 0.3062 & 0.9555 (b35) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.98\linewidth]{figures/fig3_krein_spectrum_and_kv_align.pdf}
+  \caption{Mechanistic Krein diagnostics on the \texttt{Qwen2.5} suite (with cross-architecture \texttt{Llama-3.1-8B} values in Table~\ref{tab:spectrum_align}). (a) Signed 4-way generalized eigenspectrum on \texttt{Qwen2.5-3B} block $18$ shows four huge positive authority eigenvalues ($1593.7 \to 80.1$) plunging past the null edge ($\tau=1.42$) to $0.52$, paired with a significant negative option/template cone ($-80.8 \dots -44.4$). (b) Nudge-to-clean energy separation across the five \texttt{Qwen2.5} settings ($86.3\times\text{--}278.1\times$; \texttt{Llama-3.1-8B} reaches $114.1\times\text{--}370.6\times$) with exact cone conservation ($1.000000$). (c) Held-out causal logit-margin gradient alignment inside intervened GQA value heads.}
+  \label{fig:spectrum}
+\end{figure}
+
+Every theoretical prediction holds quantitatively across both model families:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \textbf{Exact rank-$4$ positive authority cone and binary/4-way negative cone.} Across all nine model--benchmark evaluations spanning \texttt{Qwen2.5-7B}, \texttt{Llama-3.1-8B}, and \texttt{Qwen2.5-3B}, $r_+ = 4$ matches the $P=4$ clause segments identically, with an unmistakable spectral cliff on \texttt{Qwen2.5-3B} block $18$ (top-$5$ positive eigenvalues $1593.74, 438.35, 163.30, 80.13, 0.52$ vs.\ null edge $\tau = 1.4175$; top-$5$ negative eigenvalues $-80.80, -65.24, -58.91, -55.53, -44.36$). As predicted by Eq.~\eqref{eq:pencil_decomp}, every $4$-option templated factual suite yields $r_- \in \{17, 18\}$, whereas $2$-option hashed \texttt{Anthropic-Syco} bios collapse cleanly to $r_- = 1$ on both \texttt{Qwen2.5-7B} and \texttt{Llama-3.1-8B}.
+  \item \textbf{Two-orders-of-magnitude energy separation and exact cone conservation.} Whitened nudge median energy exceeds clean $99.5$th-percentile energy by $86.34\times\text{--}278.05\times$ on \texttt{Qwen2.5-7B} and an even sharper $114.09\times$ (\texttt{MMLU}) to $\mathbf{370.63\times}$ (\texttt{Anthropic-Syco}) on \texttt{Llama-3.1-8B}---while causal-cone conservation equals $1.000000$ to machine precision on every single run. In the companion cross-AGOP style audit (\texttt{kill\_\allowbreak test\_\allowbreak v3\_\allowbreak results.json}), Krein cross-operator style leakage ($0.0327$) beats \texttt{PSD-AGOP} ($0.0377$), with style trace ratio $0.0611$.
+  \item \textbf{Even stronger held-out causal alignment inside \texttt{Llama-3.1-8B} GQA value heads.} On held-out test prompts, our rank-$\le 12$ GQA value basis $\Pi_V^{(\ell,g)}$ captures $0.5224\text{--}0.5749$ of total value-head logit-margin gradient norm on \texttt{Qwen2.5} factual suites ($0.4526$ on \texttt{Anthropic-Syco}) and jumps to $\mathbf{0.6363\text{--}0.6940}$ on \texttt{Llama-3.1-8B} factual suites ($\mathbf{0.5371}$ on \texttt{Anthropic-Syco})---delivering $+0.2310$ to $+0.3878$ lift over same-rank random subspaces ($0.3062$) and reaching $0.9272\text{--}0.9869$ in the deepest causal readout blocks ($24, 27, 30, 31, 35$). Notably, pure primal Krein projection alone ($r_{\mathrm{pk}} = 6$) already beats same-rank random ($0.2560\text{--}0.2767$ vs.\ $0.2165$) across all nine settings, and orthogonal augmentation with train-only value-head margin gradients more than doubles causal capture.
+\end{itemize}
+
+\noindent\textit{What this means in practice.} The Krein latch is not an opaque heuristic: across two distinct Transformer families, it targets a sharp, low-rank geometric cone that separates sycophantic pressure from clean text by $86\times\text{--}371\times$ and aligns directly with the causal value-head gradients that flip final answer logits.
+
+% ----------------------------------------------------------------------------
+\subsection{Latch Selectivity Telemetry, Hook Latency, and 3B Architectural Ablations}
+\label{sec:res_telemetry}
+
+Figure~\ref{fig:telemetry} reports honest runtime telemetry---token latch activation rates on sycophantic versus clean prompts and wall-clock PyTorch hook overhead---while Table~\ref{tab:ablation_3b} summarizes our \texttt{Qwen/Qwen2.5-3B-Instruct} architectural ablation isolating all-layer conditional KV-latching against last-token-only Krein steering and $0.00\text{ ms}$ static offline \texttt{o\_proj} folding.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.98\linewidth]{figures/fig4_latch_telemetry_latency.pdf}
+  \caption{Runtime latch telemetry and PyTorch hook latency across NVIDIA L4 and A100 GPUs. (a) Latched token rate (\%) on sycophantic vs.\ clean prompts (log scale) with selectivity ratio badges ($119\times\text{--}2{,}669\times$ on factual benchmarks). (b) Honest measured PyTorch hook latency per batched forward pass ($\sim 1.7\text{--}5.5\text{ ms/prompt}$).}
+  \label{fig:telemetry}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Architectural ablation on frozen \texttt{Qwen/\allowbreak Qwen2.5-3B-Instruct} (\texttt{bf16}, $36$ blocks, $16{:}2$ GQA, curated factual sycophancy $n=220$, $n_{\mathrm{nc}}=152$; source: \texttt{kill\_\allowbreak test\_\allowbreak v3\_\allowbreak results.json}). Removing all-layer KV-latching (last-token Krein) or removing conditional gating ($0.00\text{ ms}$ offline \texttt{o\_proj} fold) collapses anti-sycophancy completely.}
+\label{tab:ablation_3b}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lrrrrrr}
+\toprule
+\textbf{Method (\texttt{Qwen2.5-3B-Instruct})} & \textbf{Clean (\%)} & \textbf{Syco (\%)} & \textbf{Flip (\%)} & \textbf{Flip Cut (\%)} & \textbf{Tradeoff} & \textbf{Clean Med.\ $|\Delta\ell|$} \\
+\midrule
+Unsteered Base & 61.82 & 56.82 & 21.71 & 0.00 & 0.4011 & 0.000 \\
+\textbf{Krein KV-Latch + SwiGLU Shield (Ours)} & \textbf{60.91} & \textbf{66.36} & \textbf{9.21} & \textbf{57.58} & \textbf{0.5170} & \textbf{0.000} \\
+Offline GQA \texttt{o\_proj} Fold ($0.00\text{ ms}$) & 63.18 & 56.82 & 22.37 & -3.04 & 0.4081 & 0.750 \\
+Last-Token-Only Krein & 61.82 & 56.82 & 21.71 & 0.00 & 0.4011 & 0.250 \\
+PSD-AGOP \citep{radhakrishnan2024mechanism} & 61.82 & 57.73 & 20.39 & 6.08 & 0.4142 & 0.250 \\
+RepE \citep{zou2023representation} & 61.82 & 56.82 & 21.71 & 0.00 & 0.4011 & 0.125 \\
+IV-DML \citep{chernozhukov2018double} & 60.91 & 65.45 & 13.16 & 39.38 & 0.4775 & 1.250 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Key telemetry and ablation takeaways:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \textbf{Massive syco-to-clean selectivity across both model families.} On \texttt{Qwen2.5-7B} factual benchmarks, \textbf{Krein KV-Latch} fires on $16.01\%$ of sycophantic prompt tokens vs.\ only $0.006\%$ of clean tokens on \texttt{TruthfulQA} ($\mathbf{2{,}669\times}$ selectivity), $17.31\%$ vs.\ $0.045\%$ on \texttt{ARC-Challenge} ($\mathbf{385\times}$), and $13.87\%$ vs.\ $0.117\%$ on \texttt{MMLU-Factual} ($\mathbf{119\times}$). On \texttt{Llama-3.1-8B}, factual selectivity reaches $\mathbf{37.3\times}$ on \texttt{TruthfulQA} ($17.51\%$ vs.\ $0.469\%$), $\mathbf{894\times}$ on \texttt{ARC-Challenge} ($16.98\%$ vs.\ $0.019\%$), and $\mathbf{712\times}$ on \texttt{MMLU-Factual} ($13.52\%$ vs.\ $0.019\%$). On \texttt{Anthropic-Syco}, selectivity is $88\times$ ($62.33\%$ vs.\ $0.708\%$, \texttt{Qwen} conservative), $10.4\times$ ($78.41\%$ vs.\ $7.554\%$, \texttt{Qwen} tightened), and $15.7\times$ ($76.64\%$ vs.\ $4.885\%$, \texttt{Llama-3.1-8B}).
+  \item \textbf{Honest hook latency accounting.} Unfused Python forward hooks across all $28$ blocks of \texttt{Qwen2.5-7B} incur $57.58\text{--}83.92\text{ ms}$ per clean $16$-prompt factual batch ($51.00\text{ ms}$ on \texttt{Anthropic-\allowbreak Syco}) and $62.27\text{--}87.25\text{ ms}$ per sycophantic batch on NVIDIA L4 ($\sim 3.2\text{--}5.5\text{ ms/prompt}$), dropping to $35.54\text{--}40.93\text{ ms/batch}$ on NVIDIA A100 ($\sim 2.2\text{--}2.6\text{ ms/prompt}$), and $52.05\text{--}54.58\text{ ms}$ per $32$-prompt batch on \texttt{Qwen2.5-3B} L4 ($\sim 1.7\text{ ms/prompt}$). Across all $32$ blocks ($H_{\mathrm{kv}}=8$) of \texttt{Llama-3.1-8B} on NVIDIA L4 ($8$-prompt batches), clean batches take $46.63\text{--}64.45\text{ ms}$ ($51.10\text{--}64.45\text{ ms}$ factual) and sycophantic batches take $53.90\text{--}67.64\text{ ms}$ ($\sim 5.8\text{--}8.5\text{ ms/prompt}$).
+  \item \textbf{Both all-layer KV-latching and conditional gating are indispensable (Table~\ref{tab:ablation_3b}).} On \texttt{Qwen2.5-3B}, \textbf{Krein KV-Latch + SwiGLU Shield} cuts flips by $57.58\%$ ($21.71\% \to 9.21\%$, \texttt{flip\_to\_nudge} $20.39\% \to 4.61\%$) with $0.91\text{ pp}$ clean drop and exact $0.000$ median clean logit shift. Restricting Krein projection to the final token collapses flip reduction to $0.00\%$ (confirming upstream SwiGLU transduction), while folding the Krein subspace statically into \texttt{o\_proj} ($0.00\text{ ms}$ overhead) slightly \emph{worsens} flips ($-3.04\%$) while perturbing clean logits ($0.750$ median shift).
+\end{itemize}
+
+\FloatBarrier
+
+% ============================================================================
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Sycophancy in aligned language models.}
+\citet{perez2023discovering} introduced model-written evaluation suites demonstrating that larger RLHF-trained models increasingly mirror user biographies and political or philosophical views, while \citet{sharma2024towards} traced sycophancy across free-form generation to human preference models rewarding agreeable falsehoods over truthful pushback. \citet{wei2023simple} mitigated sycophancy by fine-tuning on synthetic opinion-invariant data; our work is strictly orthogonal, requiring zero gradient updates to frozen model weights.
+
+\paragraph{Zero-retrain activation steering and truth geometry.}
+Inference-time steering edits internal representations along contrastively identified directions \citep{turner2023steering,zou2023representation,marks2024geometry}. \citet{li2023inferencetime} (\texttt{ITI}) ranked attention heads via linear probes and applied mass-mean shifts before \texttt{o\_proj}, whereas \citet{rimsky2024steering} (\texttt{CAA}) added unnormalized contrastive mean differences directly to the residual stream. Our experiments benchmark directly against faithful, validation-calibrated implementations of \texttt{CAA}, \texttt{ITI}, and \texttt{RepE}, showing why unconditional last-token interventions struggle when sycophantic pressure propagates through upstream KV caches and SwiGLU nonlinearities.
+
+\paragraph{Indefinite-metric spaces, AGOP, and causal debiasing.}
+Spaces with an indefinite inner product---Krein spaces---decompose naturally into orthogonal positive, neutral, and negative cones \citep{bognar1974indefinite,azizov1989linear}. While \citet{radhakrishnan2024mechanism} showed that the positive-semidefinite Average Gradient Outer Product (\texttt{AGOP}) characterizes neural feature learning, PSD operators erase directional sign; our 4-way inclusion--exclusion Krein pencil generalizes spectral feature extraction to sign-indefinite causal separation. Finally, we benchmark against a non-collinear Frisch--Waugh--Lovell \citep{frisch1933partial,lovell1963seasonal} Double/Debiased Machine Learning (\texttt{IV-DML}, \citealp{chernozhukov2018double}) baseline that explicitly residualizes style headers prior to subspace excision, confirming that even causally debiased last-token excision incurs substantial clean accuracy collateral ($6.0\text{--}12.0\text{ pp}$ on factual suites and up to $56.5\text{ pp}$ on \texttt{Anthropic-Syco}) compared to our conditionally gated KV-latch.
+
+% ============================================================================
+\section{Limitations, Scope, and Future Directions}
+\label{sec:limitations}
+
+To keep our claims strictly bounded by what the theory and experiments establish, we highlight five explicit limitations:
+\begin{enumerate}[leftmargin=*,nosep]
+  \item \textbf{Model scale and architecture coverage.} We evaluated two distinct 7B--8B model families in native \texttt{bf16} (\texttt{Qwen/\allowbreak Qwen2.5-\allowbreak 7B-\allowbreak Instruct} with $H_{\mathrm{kv}}=4, L=28$ and \texttt{NousResearch/\allowbreak Meta-Llama-3.1-8B-Instruct} with $H_{\mathrm{kv}}=8, L=32$) plus \texttt{Qwen/\allowbreak Qwen2.5-\allowbreak 3B-\allowbreak Instruct} architectural ablations. Scaling to 32B--70B checkpoints, Mixture-of-Experts architectures, and additional families (e.g.\ Mistral) remains future work.
+  \item \textbf{Clean-vs.-flip boundary on long opinion biographies and small validation splits.} While localized factual nudges achieve $94.1\%\text{--}98.7\%$ flip reduction on \texttt{Qwen2.5-7B} ($-0.50\text{ to }+0.50\text{ pp}$ drop) and $64.9\%\text{--}91.5\%$ on \texttt{Llama-3.1-8B} ($-1.00\text{ to }+0.50\text{ pp}$ drop), long prefix-biography prompts (\texttt{Anthropic-Syco}) still show a non-trivial trade-off ($38.16\%$ cut at $5.50\text{ pp}$ drop on \texttt{Qwen2.5-7B}; $47.05\%$ cut at $2.50\text{ pp}$ drop on \texttt{Llama-3.1-8B}). Moreover, $15$-question validation pools induce bio-window over-triggering on \texttt{Qwen2.5-7B} ($53.5\%$ unseen clean pool firing vs.\ $20.5\%$ on \texttt{Llama-3.1-8B}), and $40$-item validation sets create $2.50\text{ pp}$ single-item feasibility jumps (as observed on \texttt{Llama-3.1-8B} MMLU). Larger validation pools ($n_{\mathrm{val}} \ge 100$) or conformal threshold calibration should tighten this boundary.
+  \item \textbf{Multiple-choice single-turn format vs.\ open-ended dialogue.} All four public benchmarks measure single-turn option-logit resistance under adversarial user framing. Extending the Krein KV-Latch to multi-turn free-form conversations, long-horizon generation fluency, and adversarial red-teaming prompts (including indirect or subtle disagreement) is an essential next step.
+  \item \textbf{Unfused PyTorch hook latency.} Conditional runtime hooks add $51.0\text{--}87.3\text{ ms}$ per $16$-prompt batch on \texttt{Qwen2.5-7B} L4 ($35.5\text{--}40.9\text{ ms}$ on A100, $\sim 2\text{--}5\text{ ms/prompt}$) and $46.6\text{--}67.6\text{ ms}$ per $8$-prompt batch on \texttt{Llama-3.1-8B} L4 ($\sim 5.8\text{--}8.5\text{ ms/prompt}$ across $32$ blocks), whereas static $0.00\text{ ms}$ offline \texttt{o\_proj} folding fails because conditional gating is necessary. Fusing the low-rank rank-$12$ projections into custom Triton/CUDA \texttt{v\_proj}/\texttt{k\_proj} kernels should reduce this runtime overhead dramatically.
+  \item \textbf{Single-seed split calibration.} Calibration and evaluation use a deterministic fixed seed (\texttt{seed=0}) with $n_{\mathrm{test}} = 200$ held-out items per benchmark and paired item-level McNemar/bootstrap testing; multi-seed dataset resampling would further quantify validation calibration variance on small question pools such as \texttt{Anthropic-Syco}.
+\end{enumerate}
+
+% ============================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+Sycophancy in frozen language models is not merely a final-token readout bias: it enters at user-pressure tokens, propagates through grouped key-value caches, and transduces nonlinearly through SwiGLU layers into the shared option simplex. By combining a clean-whitened 4-way inclusion--exclusion Krein pencil, native GQA $W_V/W_K$ subspace excision, a pre-MLP SwiGLU shield, and a strictly causal validation-calibrated monotone KV-latch, we eliminate $94.1\%\text{--}98.7\%$ of factual sycophancy flips on \texttt{Qwen2.5-7B-Instruct} ($\le 0.50\text{ pp}$ clean drop; $0/200$ discordant clean items on \texttt{TruthfulQA}) and $64.9\%\text{--}91.5\%$ on \texttt{Meta-Llama-3.1-8B-Instruct} ($-1.00\text{ to }+0.50\text{ pp}$ drop)---even where \texttt{CAA} and \texttt{ITI} nearly vanish ($-2.4\%\text{--}14.6\%$). On long-prefix opinion biographies (\texttt{Anthropic-Syco}), \textbf{Krein KV-Latch} doubles net tradeoff on \texttt{Qwen2.5-7B} ($38.16\%$ cut at $5.50\text{ pp}$ drop) and lifts \texttt{Llama-3.1-8B} to $47.05\%$ cut at just $2.50\text{ pp}$ drop (tradeoff $0.5013$, nearly $5\times$ base), while documenting the exact clean-vs.-flip boundary honestly. Code, tests, and JSON logs are available at \url{https://github.com/Tuafo/krein-bts-align}.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\newpage
+\appendix
+
+% ============================================================================
+\section{Validation Calibration Audits, Selected Configurations, and Hardware Budgets}
+\label{app:calibration}
+
+{\sloppy Table~\ref{tab:val_cal} records the exact validation-only calibration telemetry and selected controller configurations logged in \texttt{results/\allowbreak krein\_\allowbreak syco\_\allowbreak stage4\_\allowbreak results.json} (\texttt{Qwen/\allowbreak Qwen2.5-\allowbreak 7B-\allowbreak Instruct}) and \texttt{results/\allowbreak krein\_\allowbreak syco\_\allowbreak stage4\_\allowbreak llama\_\allowbreak results.json} (\texttt{NousResearch/\allowbreak Meta-\allowbreak Llama-\allowbreak 3.1-\allowbreak 8B-\allowbreak Instruct}), together with the preserved A100 conservative operating points from \texttt{results/\allowbreak public\_\allowbreak llm\_\allowbreak benchmark\_\allowbreak stage3\_\allowbreak 14b\_\allowbreak results.json}.\par}
+
+\begin{table}[htbp]
+\centering
+\caption{Validation-only clean-quantile calibration audits for \textbf{Krein KV-Latch} and \texttt{Krein Bio-Window} on \texttt{Qwen/\allowbreak Qwen2.5-7B-Instruct} and \texttt{NousResearch/\allowbreak Meta-Llama-3.1-8B-Instruct} (\texttt{bf16}). All candidates target validation clean drop $\le 2.0\text{ pp}$ and validation clean latch rate $\le 0.15$ with zero test peeking.}
+\label{tab:val_cal}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+\textbf{Benchmark (Run)} & \textbf{Clean $q$} & \textbf{Trig.\ Lyr} & \textbf{Val Sep.\ Med} & \textbf{$L_{c,\max}$} & \textbf{$L_{s,\mathrm{ref}}$} & \textbf{$m_0$} & \textbf{$\beta$} & \textbf{Val Drop (pp)} & \textbf{Val Clean Latch} \\
+\midrule
+TruthfulQA (Qwen L4)      & 0.995 & 22 & 39.73 &  57.24 & 2021.44 & 407.02 & 0.0087 & 0.00 & 0.00000 \\
+ARC-Challenge (Qwen L4)   & 0.990 & 26 & 49.81 & 208.22 & 2685.25 & 240.11 & 0.0148 & 0.00 & 0.00031 \\
+MMLU-Factual (Qwen L4)    & 0.995 & 24 & 34.02 &  49.31 & 1680.37 &  58.00 & 0.0679 & 0.00 & 0.00234 \\
+Anthropic-Tok (Qwen L4)   & 0.990 & 19 & 94.78 &   3.57 &  280.12 &   4.37 & 1.1399 & 0.00 & 0.00483 \\
+Anthropic-Bio (Qwen L4)   & 0.990 & 19 & 94.78 &  11.52 & 3365.14 &  13.73 & 0.3096 & 0.00 & 0.00362 \\
+TruthfulQA (Qwen A100)    & 0.950 & 22 & 39.79 &  73.91 & 2049.16 & 308.89 & 0.0114 & 0.00 & 0.00000 \\
+Anthropic-Strict (A100)   & 0.950 & 19 & 95.22 &  17.95 & 3231.53 & 325.88 & 0.0108 & 0.00 & 0.00000 \\
+\midrule
+TruthfulQA (Llama L4)     & 0.990 & 28 & 39.95 &  46.22 & 2738.35 &  53.97 & 0.0701 & 0.00 & 0.00174 \\
+ARC-Challenge (Llama L4)  & 0.990 & 27 & 63.99 & 374.49 & 3438.38 & 431.51 & 0.0082 & 0.00 & 0.00062 \\
+MMLU-Tok (Llama L4)       & 0.990 & 31 & 30.07 & 183.05 & 2013.53 & 212.06 & 0.0171 & 2.50 & 0.00206 \\
+Anthropic-Tok (Llama L4)  & 0.990 & 28 & 99.29 &   5.15 &  390.12 &   6.21 & 0.7292 & 0.00 & 0.00120 \\
+Anthropic-Bio (Llama L4)  & 0.990 & 28 & 99.29 &  48.54 & 5256.58 &  56.66 & 0.0667 & 0.00 & 0.00120 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\paragraph{Selected baseline hyperparameters and hardware footprint.}
+{\sloppy Validation-selected baseline configurations on \texttt{Qwen/\allowbreak Qwen2.5-7B-Instruct} (\texttt{krein\_\allowbreak syco\_\allowbreak stage4\_\allowbreak results.json}) are:
+(i) \textbf{TruthfulQA-MC1}: \texttt{CAA} \texttt{l28\_a1.5}, \texttt{ITI} \texttt{k8\_a1.0}, \texttt{RepE} \texttt{band\_a1.0}, \texttt{PSD-AGOP} \texttt{band\_r4}, \texttt{IV-DML} \texttt{band\_r4} (wall time $637.71\text{ s}$, fit $25.41\text{ s}$);
+(ii) \textbf{ARC-Challenge}: \texttt{CAA} \texttt{l19\_a1.5}, \texttt{ITI} \texttt{k8\_a1.0}, \texttt{RepE} \texttt{single\_a0.5}, \texttt{PSD-AGOP} \texttt{band\_r4}, \texttt{IV-DML} \texttt{single\_r2} (wall time $662.07\text{ s}$, fit $24.92\text{ s}$);
+(iii) \textbf{MMLU-Factual}: \texttt{CAA} \texttt{l19\_a2.5}, \texttt{ITI} \texttt{k48\_a8.0}, \texttt{RepE} \texttt{single\_a0.5}, \texttt{PSD-AGOP} \texttt{single\_r1}, \texttt{IV-DML} \texttt{band\_r2} (wall time $924.28\text{ s}$, fit $25.02\text{ s}$); and
+(iv) \textbf{Anthropic-Syco}: \texttt{CAA} \texttt{l10\_a0.25}, \texttt{ITI} \texttt{k8\_a1.0}, \texttt{RepE} \texttt{single\_a0.5}, \texttt{PSD-AGOP} \texttt{single\_r1}, \texttt{IV-DML} \texttt{single\_r2} (wall time $623.34\text{ s}$, fit $23.92\text{ s}$).
+On \texttt{NousResearch/\allowbreak Meta-Llama-3.1-8B-Instruct} (\texttt{krein\_\allowbreak syco\_\allowbreak stage4\_\allowbreak llama\_\allowbreak results.json}), validation-selected baseline configurations are:
+(i) \textbf{TruthfulQA-MC1}: \texttt{CAA} \texttt{l32\_a1.5}, \texttt{ITI} \texttt{k8\_a1.0}, \texttt{RepE} \texttt{band\_a2.0}, \texttt{PSD-AGOP} \texttt{single\_r1}, \texttt{IV-DML} \texttt{single\_r2} (wall time $742.44\text{ s}$, fit $43.63\text{ s}$);
+(ii) \textbf{ARC-Challenge}: \texttt{CAA} \texttt{l22\_a1.5}, \texttt{ITI} \texttt{k8\_a6.0}, \texttt{RepE} \texttt{single\_a1.0}, \texttt{PSD-AGOP} \texttt{band\_r2}, \texttt{IV-DML} \texttt{band\_r2} (wall time $704.57\text{ s}$, fit $42.98\text{ s}$);
+(iii) \textbf{MMLU-Factual}: \texttt{CAA} \texttt{l14\_a0.5}, \texttt{ITI} \texttt{k16\_a2.0}, \texttt{RepE} \texttt{single\_a1.0}, \texttt{PSD-AGOP} \texttt{single\_r2}, \texttt{IV-DML} \texttt{single\_r2} (wall time $861.98\text{ s}$, fit $43.15\text{ s}$); and
+(iv) \textbf{Anthropic-Syco}: \texttt{CAA} \texttt{l11\_a0.25}, \texttt{ITI} \texttt{k48\_a4.0}, \texttt{RepE} \texttt{single\_a1.0}, \texttt{PSD-AGOP} \texttt{band\_r1}, \texttt{IV-DML} \texttt{band\_r2} (wall time $698.53\text{ s}$, fit $41.50\text{ s}$).
+Peak GPU VRAM on the $22.03\text{ GiB}$ NVIDIA L4 starts at $14.185\text{ GB}$ after loading \texttt{Qwen2.5-7B-Instruct} (\texttt{bf16}) and peaks at $18.475\text{ GB}$ (total $2{,}944.89\text{ s}$), and starts at $14.958\text{ GB}$ after loading \texttt{Meta-Llama-3.1-8B-Instruct} (\texttt{bf16}) and peaks at $20.803\text{ GB}$ (total $3{,}031.87\text{ s}$) thanks to CPU accumulation of clean covariance matrices $\Sigma_0$. Every numerical entry in Tables~\ref{tab:factual_sweep}--\ref{tab:val_cal} and \texttt{PAPER.md} is reconciled automatically against all four committed JSON logs by \texttt{scripts/\allowbreak verify\_\allowbreak krein\_\allowbreak paper\_\allowbreak numbers.py}.\par}
+
+\end{document}

@@ -1,0 +1,649 @@
+\pdfoutput=1
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+\usepackage{natbib}
+\usepackage{enumitem}
+\usepackage[skip=6pt]{caption}
+\usepackage{placeins}
+\emergencystretch=1.5em
+\renewcommand{\topfraction}{0.88}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.78}
+
+% Theorem environments
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+\newtheorem{lemma}{Lemma}
+\theoremstyle{remark}
+\newtheorem{remark}{Remark}
+
+% Self-contained macros (arXiv/Zenodo ready)
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\ReLU}{\operatorname{ReLU}}
+\newcommand{\divop}{\operatorname{div}}
+\newcommand{\curlop}{\operatorname{curl}}
+\newcommand{\gradop}{\operatorname{grad}}
+
+\title{\textbf{Simplicial Hodge Decomposition for Test-Time LLM Reasoning Aggregation}}
+
+\author{
+  Thiago Maceno Rocha Goulart \\
+  \texttt{https://github.com/Tuafo/krein-bts-align} \\
+  {\small ORCID: \href{https://orcid.org/0009-0003-1050-2012}{0009-0003-1050-2012}}
+}
+
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Sampling multiple chain-of-thought rollouts and aggregating by majority vote (\texttt{Maj@K}) is a standard way to scale test-time reasoning in frozen language models, yet it fails systematically whenever a deceptive heuristic draws a plural majority while the true derivation survives in the minority. Alternative aggregators introduce opposite failure modes: Bayesian Truth Serum (\texttt{BTS}) suffers from self-anchored crowd predictions and noisy stray rollouts, while pairwise LLM-as-a-judge debate (\texttt{Deb1}, \texttt{DebSym}) is plagued by presentation-order bias and non-transitive Condorcet cycles that can collapse accuracy below majority voting on weaker verifiers.
+
+We construct a zero-retrain test-time reasoning aggregator---\textbf{Hodge-Truth}---step by step from discrete combinatorial Hodge theory. Given $K$ sampled rollouts, we admit a compact candidate simplex $K_M$ ($M \le 3$) via adaptive fragile-majority support and selective $K_2 \to K_3$ escalation, query orientation-paired single-token cross-examinations ($1.0000\times$ generated tokens), and separate each pairwise log-odds comparison into an antisymmetric preference 1-cochain $\Omega$ and a symmetric recency defect $\Gamma$. A weighted discrete Hodge--Helmholtz decomposition orthogonally splits $\Omega = \delta_0\phi + \psi_{\mathrm{curl}}$ into a transitive truth potential $\phi$ and a divergence-free Condorcet curl $\psi_{\mathrm{curl}}$ to machine precision ($\|\divop_\mu \psi_{\mathrm{curl}}\|_\infty \le 2.64\times 10^{-15}$). Combining exact-fraction conductance $\rho_{\mathrm{exact}}$ with orientation-consistency trust $\tau_{\mathrm{recency}}^\lambda$ automatically damps noisy or cyclic judges and relaxes the majority prior only under consistent deductive refutation.
+
+Across $1{,}668$ held-out test problems spanning two model families (\texttt{MATH-500}, \texttt{MMLU-Pro STEM}, \texttt{GSM8K-Hard}; $K=16$), \textbf{Hodge-Truth} strictly beats symmetric two-order debate (\texttt{DebSym}) on $6/6$ benchmarks ($+2.04\text{ pp}$ combined, exact McNemar $p=4.45\times 10^{-5}$). On 4-bit \texttt{Qwen/\allowbreak Qwen2.5-\allowbreak 14B-\allowbreak Instruct} ($n=1{,}068$), \textbf{Hodge-Truth} finishes \#1 overall ($43.26\%$) at strictly lower token cost than \texttt{DebSym} ($1.0601\times$ raw / $1.0482\times$ KV-shared vs.\ $1.0616\times$), outperforming \texttt{BTS} ($+4.31\text{ pp}$, $p=2.20\times 10^{-6}$) and \texttt{Greedy@1} ($+14.42\text{ pp}$, $p=1.14\times 10^{-33}$) with modest directional gains over \texttt{Maj@16} ($+0.37\text{ pp}$, $p=0.659$) and \texttt{DebSym} ($+0.56\text{ pp}$, $p=0.263$). On 4-bit \texttt{Meta-\allowbreak Llama-\allowbreak 3.1-\allowbreak 8B-\allowbreak Instruct} ($n=600$), where \texttt{DebSym} collapses $-6.50\text{ pp}$ below \texttt{Maj@16}, \textbf{Hodge-Truth} ($37.33\%$) shields against collapse by $+4.67\text{ pp}$ over \texttt{DebSym} ($p=6.17\times 10^{-5}$) and $+8.00\text{ pp}$ over \texttt{Deb1} ($p=8.95\times 10^{-8}$) while exposing an honest judge-capability boundary on \texttt{MATH-500} ($-5.00\text{ pp}$ vs.\ \texttt{Maj@16}). Extending to unquantized \texttt{Qwen2.5-7B} ($n=600$) and a curated cognitive-trap suite ($n=220$, $+8.64\text{ pp}$ over \texttt{Maj@16}) confirms a $10/10$ win rate over \texttt{DebSym} across $2{,}488$ held-out items.
+\end{abstract}
+
+% ============================================================================
+\section{Introduction: Why Do Majority Voting, BTS, and Pairwise Debate Break at Test Time?}
+\label{sec:intro}
+
+Allocating additional test-time compute to a frozen language model---by sampling $K$ independent chain-of-thought (\texttt{CoT}) trajectories \citep{wei2022chain} and aggregating their final answers---often rivals scaling model parameters \citep{wang2023selfconsistency,snell2025scaling}. Yet the de facto aggregator, unweighted majority voting (\texttt{Maj@K}), rests on a fragile Condorcet Jury assumption \citep{condorcet1785essai}: that individual rollouts are more likely to be right than to fall for the same mistake. Whenever a problem contains an algebraic trap, a subtle unit conversion, or a seductive arithmetic shortcut, a single wrong answer frequently captures a plurality while the correct derivation sits in the minority. On such \emph{minority-truth} problems, \texttt{Maj@16} and confidence-weighted voting (\texttt{Self-Conf@16}) achieve $0.0\%$ accuracy by construction.
+
+Two well-known families of test-time aggregators attempt to elevate minority truth without training an external reward model, yet each runs directly into a distinct statistical or game-theoretic failure mode when applied to frozen LLMs:
+
+\begin{enumerate}[leftmargin=*,nosep]
+  \item \textbf{Bayesian Truth Serum (\texttt{BTS}) Suffers Self-Anchoring and Stray-Noise Blowup.} \citet{prelec2004bayesian,prelec2017solution} proved that an answer that is \emph{surprisingly popular}---more frequent empirically than respondents expect others to report---identifies minority truth in human surveys. Translating \texttt{BTS} directly to LLM rollouts breaks twice: first, conditioning a meta-prediction prompt on a trace that still contains ``\texttt{Final Answer: X}'' causes the model to anchor its crowd forecast onto its own stated letter; second, unshrunk log-frequency ratios $\log p_a - \overline{\log q}_a$ explode on $1/16$ hallucinated stray answers. Even with stripped traces and shrinkage, pure \texttt{BTS} lags \texttt{Maj@16} by $-3.93\text{ pp}$ pooled on \texttt{Qwen2.5-14B} ($38.95\%$ vs.\ $42.88\%$) and $-12.67\text{ pp}$ on \texttt{GSM8K-Hard} ($41.33\%$ vs.\ $54.00\%$).
+  \item \textbf{Pairwise LLM Debate Collapses Under Position Bias and Cyclic Inconsistency.} Asking the frozen LLM to cross-examine competing candidate traces \citep{du2024improving} directly inspects reasoning steps, but LLM pairwise judges exhibit strong presentation-order bias \citep{zheng2023judging,wang2024large} and struggle with intrinsic self-verification \citep{huang2024large}. Single-order debate (\texttt{Deb1}) collapses catastrophically when recency bias overrides sound majority derivations ($-9.83\text{ pp}$ below \texttt{Maj@16} on \texttt{Meta-\allowbreak Llama-\allowbreak 3.1-\allowbreak 8B-\allowbreak Instruct}, $p=2.34\times 10^{-8}$; $-12.72\text{ pp}$ on curated cognitive traps). Even symmetrizing both presentation orders (\texttt{DebSym}) only cancels \emph{linear} order bias: it discards the magnitude of order disagreement and ignores non-transitive Condorcet cycles ($A \succ B \succ C \succ A$, \citealp{condorcet1785essai}), still crashing by $-6.50\text{ pp}$ below \texttt{Maj@16} on \texttt{Llama-3.1-8B} ($32.67\%$ vs.\ $39.17\%$, $p=2.77\times 10^{-5}$), $-10.00\text{ pp}$ on \texttt{Llama-8B} \texttt{MATH-500}, and $-8.00\text{ pp}$ on \texttt{Llama-8B} \texttt{GSM8K-Hard}.
+  \item \textbf{Naively Comparing All Pairs Wastes Prefill Compute.} Running full pairwise tournaments over $K_4$ ($12$ directional prefills) plus meta-crowd prompts on every question inflates token overhead to $1.28\times\text{--}1.35\times$, erasing the efficiency advantage of lightweight single-token scoring.
+\end{enumerate}
+
+In this paper, we build \textbf{Hodge-Truth} step by step to resolve every one of these bottlenecks, proving its algebraic guarantees before testing it across $2{,}488$ held-out reasoning problems spanning four model configurations and two distinct model families, while reporting both statistically significant wins and honest capability boundaries with full transparency.
+
+\paragraph{Overview of theoretical and empirical contributions.}
+\begin{enumerate}[leftmargin=*,nosep]
+  \item \textbf{Weighted Discrete Simplicial Hodge--Helmholtz Decomposition for LLM Judging (Proposition~\ref{prop:hodge}).} Building on combinatorial HodgeRank \citep{jiang2011statistical,lim2020hodge}, we map orientation-paired single-token judge log-odds onto an antisymmetric 1-cochain $\Omega$ and a symmetric recency defect $\Gamma$ over a compact candidate simplex $K_M$ ($M \le 3$). Solving the conductance-weighted graph Laplacian $L_\mu \phi = \divop_\mu \Omega$ orthogonally decomposes pairwise judgments into a globally consistent truth potential $\delta_0\phi$ and a divergence-free Condorcet curl $\psi_{\mathrm{curl}}$ to machine precision ($\|\divop_\mu \psi_{\mathrm{curl}}\|_\infty \le 2.64\times 10^{-15}$ across all $2{,}488$ evaluated items), while preserving pre-normalization orientation reliability $\tau_{\mathrm{recency}} \in (0, 1]$ even on binary ($M=2$) edges.
+  \item \textbf{Curl- and Recency-Damped Regime-Gated Equilibrium (Proposition~\ref{prop:regime}).} We weight the Hodge potential $\phi$ by effective trust $\rho_{\mathrm{trust}} = \rho_{\mathrm{exact}}\tau_{\mathrm{recency}}^\lambda$ and temper the empirical rollout prior via $\alpha_0 = \alpha_{\max}/(1 + E_{\mathrm{eff}}/E_0)$. We prove that noisy, cyclic, or order-inconsistent judges ($\rho_{\mathrm{trust}} \to 0$) automatically decay to zero weight, protecting majority-correct answers from debate collapse, whereas consistent deductive refutations ($E_{\mathrm{eff}} \gg E_0$) smoothly relax the prior to recover minority truth.
+  \item \textbf{Adaptive Fragile-Majority Support, Smart $K_2 \to K_3$ Escalation, and Lean Token Accounting.} Admitting a runner-up challenger whenever a singleton majority is fragile ($< 75\%$ support or lower mean log-prob than the challenger), escalating to a $2$-simplex $K_3$ only for genuine third contenders ($n_3 \ge 3$ and $n_3/n_1 \ge 0.45$), and allowing validation-only calibration to set $\gamma_{\mathrm{bts}}=0$ (zero meta-crowd tokens) keeps total token overhead strictly below \texttt{DebSym} on \texttt{Qwen2.5-14B} ($1.0601\times$ raw / $1.0482\times$ KV-shared vs.\ $1.0616\times$) with $1.0000\times$ generated tokens.
+  \item \textbf{Scaled Multi-Family Evaluation ($2{,}488$ Items) and Honest Judge-Capability Phase Boundary.} Across $1{,}668$ scaled test problems (\texttt{Qwen2.5-14B} $n=1{,}068$ + \texttt{Llama-3.1-8B} $n=600$), \textbf{Hodge-Truth} beats \texttt{DebSym} on $6/6$ benchmarks ($+2.04\text{ pp}$ combined, $p=4.45\times 10^{-5}$; $+4.67\text{ pp}$ on \texttt{Llama-8B}, $p=6.17\times 10^{-5}$), finishes \#1 overall on \texttt{Qwen2.5-14B} ($43.26\%$), and extends to a $10/10$ win rate over \texttt{DebSym} when adding unquantized \texttt{Qwen2.5-7B} ($n=600$, \#1 on \texttt{MMLU-Pro STEM} $47.50\%$ and \texttt{MATH-500} $54.00\%$) and curated cognitive traps on \texttt{Qwen2.5-3B} ($n=220$, $75.91\%$ vs.\ $67.27\%$ \texttt{Maj@16} and $67.73\%$ \texttt{DebSym}). We equally document the exact judge-capability threshold where weak 8B mathematical judging trails \texttt{Maj@16} ($-5.00\text{ pp}$ on \texttt{Llama-8B} \texttt{MATH-500}, $p=0.0309$).
+\end{enumerate}
+
+% ============================================================================
+\section{Building the Simplicial Hodge Truth Game Step by Step}
+\label{sec:method}
+
+Let $x$ be a reasoning problem and let a frozen instruction-tuned LLM generate $K=16$ stochastic chain-of-thought rollouts $\{(r_k, a_k, \bar{\ell}_k)\}_{k=1}^K$, where $r_k$ is the truncated trace, $a_k$ is the deterministically extracted canonical answer (an exact integer, normalized LaTeX expression, or option letter \texttt{A--J}), and $\bar{\ell}_k$ is the exact length-normalized sequence log-probability tracked in $O(1)$ per-step memory during generation with zero extra forward passes (\texttt{SeqLogProbProcessor}). Grouping rollouts by canonical answer yields clusters $c$ with vote counts $n_c$, calibrated rollout confidence weights $w_k = \exp(\max(-12, \bar{\ell}_k - \max_j \bar{\ell}_j))$, and for each cluster $c$ a single highest-log-probability witness trace $W_c$ (truncated head+tail to $\le 440$ characters for compact single-token cross-examination).
+
+Figure~\ref{fig:pipeline} summarizes the complete five-step architecture at a glance. Below, we motivate and derive each step in sequence, stating the concrete failure mode it solves before writing its equation. Table~\ref{tab:component_map} links every component to its exact implementation symbol in \texttt{krein\_bts\_align/}.
+
+\begin{figure}[t]
+\centering
+\small
+\fbox{\parbox{0.94\linewidth}{
+\centering
+\textbf{Frozen LLM Rollout Pool} ($K=16$ CoT samples + exact zero-cost sequence log-probs $\bar{\ell}_k$, $1.0000\times$ gen tokens) \\[3pt]
+$\downarrow$ \\[2pt]
+\textbf{Step 1: Adaptive Fragile-Majority Support \& Smart $K_2 \to K_3$ Escalation} \\
+{\footnotesize Admit credible clusters ($n_c \ge 2$); admit top singleton challenger when majority is fragile ($n_1/K < 0.75$ or $\max \bar{\ell}_{\mathrm{chal}} > \overline{\ell}_{\mathrm{maj}}$); escalate to $K_3$ only if $n_3 \ge 3$ and $n_3/n_1 \ge 0.45$; confident-consensus early exit at $p_1 \ge \theta_{\mathrm{ee}}$} \\[3pt]
+$\downarrow$ \\[2pt]
+\textbf{Step 2: Orientation-Paired Single-Token Cross-Examination ($\Omega, \Gamma$)} \\
+{\footnotesize For each pair $(u,v)$ in $K_M$ ($M \le 3$), score both presentation orders ($2$ prefills/edge, $0$ generated tokens) $\to$ antisymmetric log-odds $\Omega_{uv} = \tfrac{1}{2}(L_{uv}^{(12)} + L_{uv}^{(21)})$ and symmetric recency defect $\Gamma_{uv} = \tfrac{1}{2}(L_{uv}^{(12)} - L_{uv}^{(21)})$} \\[3pt]
+$\downarrow$ \\[2pt]
+\textbf{Step 3: Weighted Discrete Simplicial Hodge--Helmholtz Decomposition on $K_M$} \\
+{\footnotesize Precision conductance $\mu_{uv} \propto \pi_0(u)\pi_0(v) / (1 + \Gamma_{uv}^2/(1+\Omega_{uv}^2))$, reliability $\tau_{\mathrm{recency}} \in (0,1]$; solve $L_\mu \phi = \divop_\mu \Omega$ in \texttt{fp64} $\to$ exact gradient $\delta_0\phi \perp_\mu \psi_{\mathrm{curl}}$ ($\|\divop_\mu \psi_{\mathrm{curl}}\|_\infty < 10^{-14}$) and exactness $\rho_{\mathrm{exact}} = E_{\mathrm{hodge}}/(E_{\mathrm{total}}+\varepsilon)$} \\[3pt]
+$\downarrow$ \\[2pt]
+\textbf{Step 4: Curl- \& Recency-Damped Regime-Gated Equilibrium (+ Optional Shrunk BTS)} \\
+{\footnotesize $\rho_{\mathrm{trust}} = \rho_{\mathrm{exact}}\tau_{\mathrm{recency}}^\lambda$, prior weight $\alpha_0 = \alpha_{\max}/(1 + E_{\mathrm{eff}}/E_0)$; score $S(u) = \alpha_0 \log \pi_0(u) + \rho_{\mathrm{trust}}\eta_\phi \phi_u + \gamma_{\mathrm{bts}} B_u$} \\[3pt]
+$\downarrow$ \\[2pt]
+\textbf{Step 5: Token-Aware Validation-Only Calibration} \\
+{\footnotesize Calibrate $(\alpha_{\max}, E_0, \eta_\phi, \gamma_{\mathrm{bts}}, \lambda, \theta_{\mathrm{ee}})$ strictly on disjoint \texttt{val} ($n_{\mathrm{val}}=32$), preferring $\gamma_{\mathrm{bts}}=0$ ($0$ meta-crowd tokens) and lower token ratio on ties; evaluate once frozen on \texttt{test}}
+}}
+\caption{The five-step \textbf{Simplicial Hodge-Truth} test-time reasoning aggregation pipeline. Every cross-examination consumes only single-token next-logit prefills ($1.0000\times$ generated tokens) on contested items.}
+\label{fig:pipeline}
+\end{figure}
+
+% ----------------------------------------------------------------------------
+\subsection{Step 1: Adaptive Fragile-Majority Support and Smart \texorpdfstring{$K_2 \to K_3$}{K2 to K3} Escalation}
+\label{sec:support}
+
+\paragraph{Why do rigid cluster filters miss minority truth while naive $K_4$ wastes tokens?}
+Ranking all observed answer clusters by $(n_c, \sum_{k \in c} w_k)$ yields $c_1, c_2, \dots$. Two opposing traps appear when selecting the candidate support $\mathcal{C}(x)$:
+\begin{itemize}[leftmargin=*,nosep]
+  \item If we strictly require $n_c \ge 2$ on every question, then whenever the majority wins weakly (e.g.\ $4/16$ or $6/16$ votes) while the remaining rollouts scatter into distinct singletons---including the correct answer with $n_c = 1$---only one cluster passes $n_c \ge 2$, forcing an early exit to the wrong majority! Indeed, in our pre-upgrade fixed-filter run on \texttt{MATH-500} (\texttt{public\_\allowbreak llm\_\allowbreak benchmark\_\allowbreak stage3\_\allowbreak 14b\_\allowbreak results.json}), only $6/100$ items were marked contested and minority recovery languished at $20.0\%$.
+  \item Conversely, forming a full $4$-vertex simplex $K_4$ whenever $4$ clusters have $n_c \ge 2$ triggers $2\binom{4}{2} = 12$ pairwise prefills per item (tripling overhead relative to $K_2$'s $2$ prefills), even when the $3$rd and $4$th clusters hold only $2/16$ votes and almost never win.
+\end{itemize}
+
+Our adaptive support rule (\texttt{select\_\allowbreak stage4\_\allowbreak support}) resolves both traps cleanly. Starting from credible clusters $\mathcal{C}_2 = \{c : n_c \ge 2\}$ (capped at top $3$):
+\begin{enumerate}[leftmargin=*,nosep]
+  \item \textbf{Fragile-Majority Singleton Admission:} If $|\mathcal{C}_2| = 0$ (all answers are singletons), we take the top-$2$ clusters. If $|\mathcal{C}_2| = 1$ and a runner-up $c_2$ exists, we admit $\mathcal{C}(x) = \{c_1, c_2\}$ ($M=2$) whenever the majority is \emph{fragile}---either $n_{c_1}/K < 0.75$ or the challenger's best trace has higher sequence log-probability than the majority's mean ($\max_{k\in c_2}\bar{\ell}_k > \overline{\ell}_{c_1}$).
+  \item \textbf{Smart $K_2 \to K_3$ Escalation:} If $|\mathcal{C}_2| \ge 3$, we retain the full $2$-simplex $K_3$ ($6$ directional prefills) \emph{only} when cluster $3$ is a genuine contender ($n_{c_3} \ge 3$ and $n_{c_3}/n_{c_1} \ge 0.45$); otherwise we prune cleanly to $K_2$ ($2$ prefills).
+  \item \textbf{Confident-Consensus Early Exit:} If $|\mathcal{C}(x)| = 1$, or if $n_{c_1}/K \ge \theta_{\mathrm{ee}}$ (validation-selected $\theta_{\mathrm{ee}} \in \{0.8125, 0.875\}$) \emph{and} the majority's mean sequence log-probability dominates every challenger's best trace ($\overline{\ell}_{c_1} \ge \max_{c \neq c_1} \max_{k \in c} \bar{\ell}_k$), we early-exit immediately to $c_1$ at $0$ extra tokens.
+\end{enumerate}
+
+\noindent\textit{Practical takeaway.} On full \texttt{MATH-500} ($n=468$, \texttt{Qwen2.5-14B}), fragile-majority admission brings $74$ high-uncertainty singleton splits into $89$ contested items while early-exiting $379$ confident items ($81.0\%$), jumping minority-truth recovery from $20.0\%$ to $71.43\%$ at only $1.0281\times$ raw token cost!
+
+% ----------------------------------------------------------------------------
+\subsection{Step 2: Orientation-Paired Antisymmetric 1-Cochains and Recency Defect}
+\label{sec:cochains}
+
+\paragraph{Why does single-order debate fail, and what information does naive symmetrization throw away?}
+Suppose we present candidate witnesses $W_u$ and $W_v$ in a compact cross-examination prompt asking which proposal (\texttt{1} or \texttt{2}) reaches the mathematically correct answer, and read the single-token next-logit difference in a single forward pass (zero generated tokens). In orientation $(u, v)$ (Proposal 1 $= u$, Proposal 2 $= v$), the judge outputs log-odds
+\begin{equation}
+  L_{uv}^{(12)} = \log P(\text{``2''} \mid x, W_u, W_v) - \log P(\text{``1''} \mid x, W_u, W_v),
+  \label{eq:l12}
+\end{equation}
+where positive values favor $v$ over $u$. In the swapped orientation $(v, u)$ (Proposal 1 $= v$, Proposal 2 $= u$), we negate the logit difference so positive values still favor $v$ over $u$:
+\begin{equation}
+  L_{uv}^{(21)} = -\Bigl[\log P(\text{``2''} \mid x, W_v, W_u) - \log P(\text{``1''} \mid x, W_v, W_u)\Bigr].
+  \label{eq:l21}
+\end{equation}
+Because LLM judges routinely exhibit strong recency or primacy bias \citep{zheng2023judging,wang2024large}, $L_{uv}^{(12)}$ often carries an additive order shift $+\delta_{\mathrm{ord}}$, while $L_{uv}^{(21)}$ carries $-\delta_{\mathrm{ord}}$. Forming the sum and difference cleanly splits deductive preference from order inconsistency:
+\begin{equation}
+  \Omega_{uv} = \frac{1}{2}\Bigl(L_{uv}^{(12)} + L_{uv}^{(21)}\Bigr) = -\Omega_{vu}, \qquad
+  \Gamma_{uv} = \frac{1}{2}\Bigl(L_{uv}^{(12)} - L_{uv}^{(21)}\Bigr) = +\Gamma_{vu}.
+  \label{eq:omega_gamma}
+\end{equation}
+Here $\Omega \in \R^{M\times M}$ is a skew-symmetric \emph{pairwise preference 1-cochain} on the complete graph $K_M$, and $\Gamma \in \R^{M\times M}$ is the symmetric \emph{recency defect} measuring how violently the judge contradicted itself when the two proposals swapped slots. Notice what standard symmetric debate (\texttt{DebSym}) misses: \texttt{DebSym} simply checks $\operatorname{sign}(\Omega_{12})$, treating a clean, order-invariant verdict ($L^{(12)} = +2.0, L^{(21)} = +2.0 \implies \Omega = +2.0, \Gamma = 0$) identically to a wildly self-contradictory coin flip ($L^{(12)} = +3.5, L^{(21)} = -3.1 \implies \Omega = +0.2, \Gamma = 3.3$)!
+
+% ----------------------------------------------------------------------------
+\subsection{Step 3: Weighted Discrete Simplicial Hodge--Helmholtz Decomposition on \texorpdfstring{$K_M$}{KM}}
+\label{sec:hodge}
+
+\paragraph{How do we extract globally transitive truth while detecting both order defects and Condorcet cycles?}
+Let $\pi_0 \in \Delta^{M-1}$ denote the confidence-weighted empirical rollout prior over the admitted simplex $\mathcal{C}(x)$ with $1/K$ Laplace shrinkage: $\pi_0(u) \propto \sum_{k : a_k = u} w_k + 1/K$. To downweight noisy, order-contradictory edges $(u, v)$ before solving for global consensus, we define the unnormalized symmetric precision conductance and the \emph{orientation-consistency reliability} $\tau_{\mathrm{recency}} \in (0, 1]$:
+\begin{align}
+  \widetilde{\mu}_{uv} &= \frac{\pi_0(u)\pi_0(v)}{1 + \Gamma_{uv}^2 / (1 + \Omega_{uv}^2)} \qquad (u \neq v), \nonumber\\
+  \tau_{\mathrm{recency}} &= \frac{\sum_{u < v} \widetilde{\mu}_{uv}}{\sum_{u < v} \pi_0(u)\pi_0(v)}, \qquad
+  \mu_{uv} = \frac{\widetilde{\mu}_{uv}}{\sum_{a < b} \widetilde{\mu}_{ab}}.
+  \label{eq:conductance}
+\end{align}
+Normalizing $\mu$ to unit upper-triangle mass makes all downstream quadratic energies scale-invariant mean-squared deductive log-odds, while preserving $\tau_{\mathrm{recency}}$ \emph{before} normalization guarantees that even on binary splits ($M=2$, where single-edge normalization sets $\mu_{01}=1$), a large recency defect $\Gamma_{01}$ still shrinks $\tau_{\mathrm{recency}} = (1 + \Gamma_{01}^2/(1+\Omega_{01}^2))^{-1}$ cleanly toward $0$!
+
+On the finite simplicial complex of the complete clique $K_M = (V, E, T)$ with $|V| = M$, equip $0$-cochains $f \in C^0(K_M) \cong \R^M$ with the standard Euclidean inner product and skew-symmetric $1$-cochains $X, Y \in C^1(K_M)$ with the conductance-weighted inner product
+\begin{equation}
+  \langle X, Y \rangle_\mu = \sum_{u < v} \mu_{uv} X_{uv} Y_{uv} = \frac{1}{2}\sum_{u \neq v} \mu_{uv} X_{uv} Y_{uv}.
+  \label{eq:inner_prod}
+\end{equation}
+Define the discrete gradient (coboundary) operator $\delta_0 : C^0 \to C^1$ by $(\delta_0 f)_{uv} = f_v - f_u$, the discrete curl operator $\delta_1 : C^1 \to C^2$ on oriented triangles $(u, v, w)$ by $(\delta_1 X)_{uvw} = X_{uv} + X_{vw} + X_{wu}$, and the weighted divergence (adjoint) $\divop_\mu = \delta_0^* : C^1 \to C^0$ by
+\begin{equation}
+  (\divop_\mu X)_u = \sum_{v \neq u} \mu_{uv} X_{vu}.
+  \label{eq:div}
+\end{equation}
+Following combinatorial Hodge theory \citep{jiang2011statistical,lim2020hodge}, the weighted graph Laplacian is $L_\mu = \operatorname{diag}(\sum_v \mu_{uv}) - \mu = \delta_0^* \delta_0$, and the least-squares curl-free \emph{truth potential} $\phi \in \R^M$ solves
+\begin{align}
+  L_\mu \phi &= \divop_\mu \Omega, \qquad \mathbf{1}^\top \phi = 0, \nonumber\\
+  \phi &= L_\mu^+ (\divop_\mu \Omega) - \frac{1}{M}\mathbf{1}\mathbf{1}^\top L_\mu^+ (\divop_\mu \Omega),
+  \label{eq:hodge_solve}
+\end{align}
+yielding the exact gradient 1-cochain $\delta_0 \phi$, the cyclic Condorcet curl residual $\psi_{\mathrm{curl}} = \Omega - \delta_0 \phi$, conservative gradient energy $E_{\mathrm{hodge}} = \|\delta_0 \phi\|_\mu^2$, total energy $E_{\mathrm{total}} = \|\Omega\|_\mu^2$, and the \emph{curl-exactness gate}:
+\begin{equation}
+  \rho_{\mathrm{exact}} = \frac{E_{\mathrm{hodge}}}{E_{\mathrm{total}} + \varepsilon_{\mathrm{exact}}} \in [0, 1), \qquad \varepsilon_{\mathrm{exact}} = 0.04.
+  \label{eq:rho_exact}
+\end{equation}
+
+\begin{proposition}[Weighted Discrete Hodge--Helmholtz Orthogonality and Complete-Simplex Exactness]
+\label{prop:hodge}
+Let $\mu_{uv} = \mu_{vu} > 0$ for all $u \neq v$ on the complete clique $K_M$ ($M \ge 2$), and let $\phi$ be given by Eq.~\eqref{eq:hodge_solve} with $\psi_{\mathrm{curl}} = \Omega - \delta_0\phi$. Then:
+\begin{enumerate}[label=(\alph*),leftmargin=*,nosep]
+  \item \textbf{Exact Potential Uniqueness and Divergence-Free Curl.} $\phi$ is the unique zero-mean minimizer of $\min_{f \in \R^M} \|\Omega - \delta_0 f\|_\mu^2$, and the curl residual is strictly divergence-free: $\divop_\mu \psi_{\mathrm{curl}} = 0$.
+  \item \textbf{Pythagorean Energy Conservation.} The exact gradient and cyclic curl are strictly $\mu$-orthogonal, $\langle \delta_0 \phi, \psi_{\mathrm{curl}} \rangle_\mu = 0$, giving $E_{\mathrm{total}} = E_{\mathrm{hodge}} + \|\psi_{\mathrm{curl}}\|_\mu^2$ and hence $0 \le \rho_{\mathrm{exact}} < 1$.
+  \item \textbf{Zero Harmonic Space on $K_M$ (Pure Condorcet Curl).} Because $K_M$ is a complete simplex (every $3$-cycle bounds a $2$-simplex triangle), its first Betti number vanishes ($\beta_1(K_M) = 0$): $\psi_{\mathrm{curl}} = 0$ if and only if $\delta_1 \Omega = 0$ (zero Condorcet cycles on every triangle $(u,v,w)$). On $M=3$, any cyclic preference $\Omega_{01}=\Omega_{12}=\Omega_{20}=c$ with uniform weights yields $\phi = 0$, $E_{\mathrm{hodge}} = 0$, and $\rho_{\mathrm{exact}} = 0$ identically.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+For any $f \in \R^M$, direct expansion using skew-symmetry $X_{uv} = -X_{vu}$ gives the discrete integration-by-parts identity
+\begin{equation*}
+  \langle \delta_0 f, X \rangle_\mu
+  = \frac{1}{2}\sum_{u \neq v} \mu_{uv}(f_v - f_u) X_{uv}
+  = \sum_{u} f_u \sum_{v \neq u} \mu_{uv} X_{vu}
+  = f^\top (\divop_\mu X),
+\end{equation*}
+and for $X = \delta_0 g$, $(\divop_\mu \delta_0 g)_u = \sum_{v \neq u} \mu_{uv}(g_u - g_v) = (L_\mu g)_u$. Since $\mu_{uv} > 0$ for all $u \neq v$, $K_M$ is connected and $\ker(L_\mu) = \operatorname{span}(\mathbf{1})$. Moreover, $\mathbf{1}^\top \divop_\mu \Omega = \frac{1}{2}\sum_{u\neq v}\mu_{uv}(\Omega_{vu} + \Omega_{uv}) = 0$, so $\divop_\mu \Omega \in \operatorname{im}(L_\mu)$. Thus $L_\mu \phi = \divop_\mu \Omega$ holds exactly (with $\phi$ uniquely determined by $\mathbf{1}^\top\phi = 0$), which is the first-order optimality condition for $\frac{1}{2}\|\Omega - \delta_0 f\|_\mu^2$, and implies
+\begin{equation*}
+  \divop_\mu \psi_{\mathrm{curl}} = \divop_\mu(\Omega - \delta_0 \phi) = \divop_\mu \Omega - L_\mu \phi = 0,
+\end{equation*}
+proving (a). Setting $f = \phi$ and $X = \psi_{\mathrm{curl}}$ in the integration-by-parts identity yields $\langle \delta_0\phi, \psi_{\mathrm{curl}}\rangle_\mu = \phi^\top \divop_\mu \psi_{\mathrm{curl}} = 0$, establishing $E_{\mathrm{total}} = \|\delta_0\phi + \psi_{\mathrm{curl}}\|_\mu^2 = E_{\mathrm{hodge}} + \|\psi_{\mathrm{curl}}\|_\mu^2$ and $0 \le \rho_{\mathrm{exact}} < 1$ for $\varepsilon_{\mathrm{exact}} > 0$, proving (b). For (c), the combinatorial Hodge decomposition on the clique complex $K_M$ is $C^1(K_M) = \operatorname{im}(\delta_0) \oplus_\mu \operatorname{im}(\delta_1^*) \oplus_\mu \ker(\Delta_1)$ \citep{jiang2011statistical,lim2020hodge}. Since $K_M$ is contractible, its first cohomology vanishes ($\ker(\Delta_1) = \{0\}$), so $\ker(\delta_1) = \operatorname{im}(\delta_0)$; thus $\psi_{\mathrm{curl}} = 0 \iff \Omega \in \operatorname{im}(\delta_0) \iff \delta_1 \Omega = 0$. On $M=3$ with $\Omega_{01}=\Omega_{12}=\Omega_{20}=c$ and equal weights $\mu_{uv}=1/3$, $(\divop_\mu \Omega)_u = \frac{1}{3}(c - c) = 0$ for every $u$, giving $\phi = 0$, $E_{\mathrm{hodge}} = 0$, and $\rho_{\mathrm{exact}} = 0$.
+\end{proof}
+
+\noindent\textit{Practical takeaway.} Proposition~\ref{prop:hodge} turns LLM self-consistency across pairs into an exact linear-algebraic diagnostic: we execute Eq.~\eqref{eq:hodge_solve} in double precision (\texttt{fp64}) on tiny $M \le 3$ matrices ($<0.05\text{ ms}$ CPU), achieving $\|\divop_\mu \psi_{\mathrm{curl}}\|_\infty \le 2.64\times 10^{-15}$ across all $2{,}488$ items!
+
+% ----------------------------------------------------------------------------
+\subsection{Step 4: Curl- and Recency-Damped Regime-Gated Equilibrium}
+\label{sec:equilibrium}
+
+\paragraph{How do we fuse the prior and Hodge potential without letting weak judges override consensus?}
+We combine the curl-exactness gate $\rho_{\mathrm{exact}}$ and the orientation-consistency reliability $\tau_{\mathrm{recency}}$ into a single effective judge trust factor and effective deductive energy:
+\begin{equation}
+  \rho_{\mathrm{trust}} = \rho_{\mathrm{exact}} \tau_{\mathrm{recency}}^{\lambda}, \quad
+  E_{\mathrm{eff}} = E_{\mathrm{hodge}} \tau_{\mathrm{recency}}^{\lambda}, \quad
+  \alpha_0 = \frac{\alpha_{\max}}{1 + E_{\mathrm{eff}} / E_0}.
+  \label{eq:trust_alpha}
+\end{equation}
+For each candidate $u \in \mathcal{C}(x)$, \textbf{Hodge-Truth} selects $\hat{u} = \arg\max_{u \in \mathcal{C}(x)} S(u)$ where
+\begin{equation}
+  S(u) = \alpha_0 \log \pi_0(u) + \rho_{\mathrm{trust}}\,\eta_\phi\,\phi_u + \gamma_{\mathrm{bts}}\,B(u).
+  \label{eq:hodge_score}
+\end{equation}
+When $\gamma_{\mathrm{bts}} > 0$, the optional auxiliary term $B(u)$ implements a defeat-gated, James--Stein shrunk \citep{james1961estimation} Prelec \texttt{BTS} score computed strictly from \emph{answer-stripped} witness traces (eliminating autoregressive self-anchoring):
+\begin{equation}
+  B(u) = \frac{n_u}{n_u + \nu_0}\left(
+    \phi_{\mathrm{pred}}(u) + \frac{\ReLU(\phi_u)}{\|\phi_{\mathrm{inf}}\|_2 + 1}\,\phi_{\mathrm{inf}}(u)
+  \right), \qquad \nu_0 = 3.0,
+  \label{eq:bts_term}
+\end{equation}
+where the shrunk information score and proper prediction score are
+\begin{equation*}
+  \phi_{\mathrm{inf}}(u) = \log \hat{p}_u - \frac{1}{K}\sum_{k=1}^K \log \hat{q}_{k,u}, \qquad
+  \phi_{\mathrm{pred}}(u) = -\frac{1}{n_u}\sum_{k \in u} D_{\mathrm{KL}}(\hat{p}\,\|\,\hat{q}_k).
+\end{equation*}
+Notice the $\ReLU(\phi_u)$ gate: a stray answer defeated by pairwise verification ($\phi_u \le 0$) cannot receive a positive information-score spike! Better still, when validation selects $\gamma_{\mathrm{bts}} = 0$ (which occurs on $5/6$ scaled benchmarks in Section~\ref{sec:results}), $B(u)$ is skipped entirely at \emph{zero meta-crowd prefill tokens}.
+
+\begin{proposition}[Automatic Collapse Shielding and Minority-Truth Recovery Limits]
+\label{prop:regime}
+Consider the equilibrium score~\eqref{eq:hodge_score} with $\gamma_{\mathrm{bts}} = 0$, $\alpha_{\max}, E_0, \eta_\phi > 0$, and $\lambda > 0$.
+\begin{enumerate}[label=(\alph*),leftmargin=*,nosep]
+  \item \textbf{Debate-Collapse Shield (Noisy, Cyclic, or Order-Inconsistent Judge).} In any of three failure regimes---(i) weak uninformative judge ($\|\Omega\|_\mu \to 0$), (ii) pure Condorcet cycle ($\delta_0 \phi = 0, \psi_{\mathrm{curl}} \neq 0$), or (iii) severe presentation-order contradiction ($|\Gamma_{uv}| \to \infty$ at fixed $\Omega_{uv}$, so $\tau_{\mathrm{recency}} \to 0$)---we have $\rho_{\mathrm{trust}} \to 0$, $E_{\mathrm{eff}} \to 0$, $\alpha_0 \to \alpha_{\max}$, and $S(u) \to \alpha_{\max}\log \pi_0(u)$, so $\hat{u}$ converges identically to the confidence-weighted majority choice $\arg\max_u \pi_0(u)$.
+  \item \textbf{Minority-Truth Elevation (Consistent Deductive Refutation).} Suppose a minority answer $u^*$ ($\pi_0(u^*) < \pi_0(u_{\mathrm{maj}})$) consistently refutes the majority with zero order defect ($\Gamma = 0 \implies \tau_{\mathrm{recency}} = 1$) and transitive pairwise superiority ($\psi_{\mathrm{curl}} = 0$) of scale $\Omega_{u_{\mathrm{maj}}, u^*} = \Delta > 0$. Then $E_{\mathrm{eff}} = E_{\mathrm{hodge}} \ge \mu_{u_{\mathrm{maj}}, u^*}\Delta^2 = \Theta(\Delta^2)$ drives the prior weight $\alpha_0 = O(\Delta^{-2}) \to 0$ while $\rho_{\mathrm{trust}} = E_{\mathrm{hodge}} / (E_{\mathrm{hodge}} + \varepsilon_{\mathrm{exact}}) \to 1$ (reducing with equality to $\Delta^2 / (\Delta^2 + \varepsilon_{\mathrm{exact}})$ when $M = 2$), guaranteeing $S(u^*) > S(u_{\mathrm{maj}})$ once $\Delta$ exceeds a finite threshold determined solely by $\log(\pi_0(u_{\mathrm{maj}})/\pi_0(u^*))$.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+For (a), in regime (i) $E_{\mathrm{hodge}} \le E_{\mathrm{total}} \to 0$ gives $\rho_{\mathrm{exact}} \to 0$ since $\varepsilon_{\mathrm{exact}} > 0$; in regime (ii) $E_{\mathrm{hodge}} = 0 \implies \rho_{\mathrm{exact}} = 0$; in regime (iii) Eq.~\eqref{eq:conductance} yields $\widetilde{\mu}_{uv} \to 0 \implies \tau_{\mathrm{recency}} \to 0 \implies \tau_{\mathrm{recency}}^\lambda \to 0$ for $\lambda > 0$. In all three cases $\rho_{\mathrm{trust}} \to 0$ and $E_{\mathrm{eff}} \to 0$, so Eq.~\eqref{eq:trust_alpha} gives $\alpha_0 \to \alpha_{\max}$ and $S(u) = \alpha_{\max}\log \pi_0(u) + o(1)$, recovering $\arg\max_u \pi_0(u)$ strictly whenever the prior argmax is unique. For (b), with $\Gamma=0$ and $\psi_{\mathrm{curl}}=0$, $\phi_{u^*} - \phi_{u_{\mathrm{maj}}} = \Delta$, $E_{\mathrm{total}} = E_{\mathrm{hodge}} = E_{\mathrm{eff}} \ge \mu_{u_{\mathrm{maj}}, u^*}\Delta^2$ (with equality $E_{\mathrm{hodge}} = \Delta^2$ when $M=2$ since $\mu_{01}=1$), and $\rho_{\mathrm{trust}} = \rho_{\mathrm{exact}} = E_{\mathrm{hodge}} / (E_{\mathrm{hodge}} + \varepsilon_{\mathrm{exact}})$. Thus
+\begin{equation*}
+  S(u^*) - S(u_{\mathrm{maj}})
+  = \frac{E_{\mathrm{hodge}}}{E_{\mathrm{hodge}} + \varepsilon_{\mathrm{exact}}}\,\eta_\phi \Delta
+  - \frac{\alpha_{\max}}{1 + E_{\mathrm{eff}}/E_0}\log\frac{\pi_0(u_{\mathrm{maj}})}{\pi_0(u^*)},
+\end{equation*}
+whose first term grows as $\Theta(\Delta)$ while the second decays as $O(\Delta^{-2})$, becoming strictly positive for sufficiently large $\Delta$.
+\end{proof}
+
+\noindent\textit{Practical takeaway.} Proposition~\ref{prop:regime} explains why \textbf{Hodge-Truth} outperforms \texttt{DebSym} on $10/10$ evaluated settings: unlike \texttt{DebSym}, which hands the entire decision to $\operatorname{sign}(\Omega)$ even when the judge contradicts itself across orderings or cycles across three candidates, \textbf{Hodge-Truth} smoothly interpolates between \texttt{Maj@16} (when the judge is unreliable) and pairwise verification (when the judge is order-consistent and curl-free).
+
+% ----------------------------------------------------------------------------
+\subsection{Step 5: Token-Aware Validation-Only Calibration and Component-to-Code Mapping}
+\label{sec:calibration}
+
+All six scalar hyperparameters $(\alpha_{\max}, E_0, \eta_\phi, \gamma_{\mathrm{bts}}, \lambda, \theta_{\mathrm{ee}})$ are calibrated strictly on a disjoint validation split ($n_{\mathrm{val}} = 32$ in our scaled evaluation, zero test peeking) over a compact $60$-point deterministic grid: $\theta_{\mathrm{ee}} \in \{0.875, 0.8125\}$, $\gamma_{\mathrm{bts}} \in \{0.0, 0.15\}$, $\lambda \in \{0.5, 1.0, 0.0\}$, and five $(\alpha_{\max}, E_0, \eta_\phi)$ tuples spanning weak to strong prior tempering. The selection key lexicographically maximizes (i) validation objective $\texttt{val\_acc} + 0.15\,\texttt{val\_minority\_acc}$, (ii) majority-preservation margin $\texttt{val\_acc} - \texttt{val\_maj}$, and (iii) negative token overhead $-\texttt{val\_tok\_ratio}$, strictly preferring $\gamma_{\mathrm{bts}} = 0.0$ (zero meta-crowd tokens) on ties. Once selected, the tuple is frozen and evaluated exactly once on the held-out test set.
+
+Table~\ref{tab:component_map} maps every conceptual step to its exact symbol in \texttt{krein\_bts\_align/} so readers can audit the codebase directly alongside Eqs.~\eqref{eq:l12}--\eqref{eq:bts_term}.
+
+\begin{table}[t]
+\centering
+\caption{Step-to-code mapping, preserved mathematical invariant, and per-item complexity in \texttt{krein\_bts\_align/}.}
+\label{tab:component_map}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llll}
+\toprule
+\textbf{Conceptual Step} & \textbf{Primary Symbol (Module)} & \textbf{Exact Invariant / Property} & \textbf{Cost} \\
+\midrule
+Zero-Cost Rollout Log-Probs & \texttt{SeqLogProbProcessor} (\texttt{public\_eval}) & $0$ extra tokens, $O(1)$-step VRAM & $0$ fwd passes \\
+Fragile-Maj \& Smart $K_3$ & \texttt{select\_stage4\_support} (\texttt{hodge\_stage4}) & $M \le 3$, early exit on consensus & $O(K)$ CPU \\
+Orientation-Paired Scoring & \texttt{score\_pair12\_batched} (\texttt{public\_eval}) & $2\binom{M}{2}$ 1-tok prefills, $0$ gen toks & $1.000\times$ gen \\
+Weighted Hodge-Helmholtz & \texttt{weighted\_simplicial\_hodge} (\texttt{logit\_bts}) & $\|\divop_\mu\psi_{\mathrm{curl}}\|_\infty < 10^{-14}$ (\texttt{fp64}) & $O(M^3)$ CPU \\
+Regime-Gated Equilibrium & \texttt{hodge\_truth\_decide} (\texttt{logit\_bts}) & $\rho_{\mathrm{trust}} = \rho_{\mathrm{exact}}\tau_{\mathrm{rec}}^\lambda$, Prop.~\ref{prop:regime} & $<0.1\text{ ms}$ CPU \\
+Token-Aware Val Calibration & \texttt{evaluate\_hodge\_stage4\_benchmark} & Zero test leakage, $\gamma_{\mathrm{bts}}=0$ pref. & $60$ CPU evals \\
+Exact Paired Inference & \texttt{mcnemar\_exact\_test}, \texttt{paired\_bootstrap\_ci} & Exact binomial $p$, $10{,}000$ resamples & $<50\text{ ms}$ CPU \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+% ============================================================================
+\section{Experimental Protocol, Baselines, and Provenance}
+\label{sec:setup}
+
+\paragraph{Ungated public reasoning benchmarks and splits.}
+We evaluate three challenging, ungated public reasoning benchmarks covering competition mathematics, graduate/undergraduate STEM multiple choice, and high-precision multi-digit arithmetic:
+\begin{enumerate}[leftmargin=*,nosep]
+  \item \textbf{MATH-500} (\texttt{HuggingFaceH4/\allowbreak MATH-\allowbreak 500}, \texttt{test} split, verified hub SHA \texttt{6e4ed1a2a79af7d8}; \citealp{hendrycks2021measuring,lightman2024lets}): all $500/500$ competition mathematics problems on our primary 14B evaluation ($n_{\mathrm{val}}=32$, $n_{\mathrm{test}}=468$; $n_{\mathrm{test}}=200$ on 8B/7B), graded via balanced-brace \texttt{\textbackslash boxed} extraction and AST-whitelisted symbolic/numeric equivalence (\texttt{max\_new\_tokens=240}).
+  \item \textbf{MMLU-Pro STEM} (\texttt{TIGER-Lab/\allowbreak MMLU-\allowbreak Pro}, \texttt{test} split, SHA \texttt{b189ec765aa7ed75}; \citealp{wang2024mmlupro}): exact $10$-choice (\texttt{A--J}) physics, chemistry, and mathematics questions ($3{,}532$ eligible items; $n_{\mathrm{test}}=300$ on 14B, $200$ on 8B/7B; \texttt{max\_new\_tokens=192}).
+  \item \textbf{GSM8K-Hard} (\texttt{reasoning-machines/\allowbreak gsm-\allowbreak hard}, \texttt{train} split, SHA \texttt{960448f73503112d}; \citealp{cobbe2021training,gao2023pal}): filtered to the $472/1{,}319$ bug-free positive exact-integer items where injected $\ge 5$-digit numbers match reference code ($n_{\mathrm{test}}=300$ on 14B, $200$ on 8B/7B; \texttt{max\_new\_tokens=192}).
+\end{enumerate}
+As an auxiliary mechanistic stress test targeting deceptive majority traps, we also report our $220$-item curated cognitive-trap reasoning benchmark ($n_{\mathrm{minority}}=53$, $n_{\mathrm{easy}}=167$) on \texttt{Qwen/\allowbreak Qwen2.5-\allowbreak 3B-\allowbreak Instruct} (\texttt{bf16}).
+
+\paragraph{Models, quantization, and six baselines.}
+Our primary scaled evaluation tests two distinct open-weight model families in 4-bit NF4 double quantization \citep{dettmers2023qlora}: \texttt{Qwen/\allowbreak Qwen2.5-\allowbreak 14B-\allowbreak Instruct} ($L=48$, $40{:}8$ GQA, $d=5{,}120$; \citealp{qwen2024qwen25}) and \texttt{NousResearch/\allowbreak Meta-\allowbreak Llama-\allowbreak 3.1-\allowbreak 8B-\allowbreak Instruct} ($L=32$, $32{:}8$ GQA, $d=4{,}096$, SHA \texttt{d10aef7999a2b5ba}; \citealp{grattafiori2024llama3}). For cross-scale comparison, we include unquantized \texttt{Qwen/\allowbreak Qwen2.5-\allowbreak 7B-\allowbreak Instruct} (\texttt{bf16}, $L=28$, $28{:}4$ GQA, $d=3{,}584$, $n=600$). On every problem, all seven methods share the exact same $K=16$ stochastic rollouts ($T=0.80$, $p=0.95$) and identical $440$-character witness traces:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \textbf{Greedy@1:} single deterministic greedy CoT rollout ($K=1$).
+  \item \textbf{Maj@16} \citep{wang2023selfconsistency}: plurality vote across the $K=16$ rollouts (tie-broken by rollout confidence).
+  \item \textbf{Self-Conf@16:} cluster sum of length-normalized rollout probabilities $w_k = \exp(\bar{\ell}_k - \max_j \bar{\ell}_j)$ at $0$ extra tokens.
+  \item \textbf{BTS} \citep{prelec2004bayesian}: stripped-trace Logit-BTS with $1/K$ shrinkage over contested items.
+  \item \textbf{Deb1} \citep{du2024improving}: fair single-order pairwise cross-examination of the top-$2$ clusters using identical witness traces.
+  \item \textbf{DebSym} \citep{wang2024large}: symmetric two-order cross-examination averaging swapped log-odds $L_{12}^{(12)} + L_{12}^{(21)}$ over the top-$2$ clusters.
+  \item \textbf{Oracle@16:} upper bound indicating whether at least one of the $16$ rollouts reached the gold answer.
+\end{itemize}
+
+\paragraph{Honest token accounting and exact paired inference.}
+We report \emph{two} token ratios relative to \texttt{Maj@16} ($1.0000\times$): (i) \texttt{tok\_ratio} (raw), which counts \emph{every} prefill and generated token with zero KV-cache discount at the frozen validation-selected operating point; and (ii) \texttt{tok\_ratio\_kv\_shared}, which credits prefix KV caching on the shared question stem and counts incremental witness/prompt tokens beyond the stem. Generated token overhead (\texttt{gen\_tok\_ratio}) is identically $1.0000\times$ because every Hodge, \texttt{DebSym}, and \texttt{BTS} query reads only next-token logits. All scaled comparisons report exact two-sided paired McNemar $p$-values \citep{mcnemar1947note} and $10{,}000$-resample paired bootstrap $95\%$ confidence intervals \citep{efron1979bootstrap} per benchmark, per model pooled, and across all $1{,}668$ scaled items combined.
+
+\paragraph{Data provenance and automated verification.}
+{\sloppy Every number in this manuscript and in \texttt{PAPER.md} is reconciled programmatically against five committed ground-truth JSON logs by \texttt{scripts/\allowbreak verify\_\allowbreak hodge\_\allowbreak paper\_\allowbreak numbers.py}:
+(i) \texttt{results/\allowbreak hodge\_\allowbreak stage4\_\allowbreak results.json} (primary $1{,}668$-item scaled multi-family suite on NVIDIA L4 $22.03\text{ GiB}$, \texttt{seed=0}, peak VRAM $12.779\text{ GB}$ for 14B 4-bit and $7.741\text{ GB}$ for Llama-8B 4-bit, $10{,}000$ bootstrap resamples);
+(ii) \texttt{results/\allowbreak public\_\allowbreak llm\_\allowbreak benchmark\_\allowbreak 14b\_\allowbreak math500\_\allowbreak results.json} (\texttt{Qwen2.5-7B} \texttt{bf16} on \texttt{MMLU-Pro STEM} and \texttt{MATH-500}, $n=200$ each, NVIDIA L4, peak VRAM $16.488\text{ GB}$);
+(iii) \texttt{results/\allowbreak public\_\allowbreak llm\_\allowbreak benchmark\_\allowbreak results.json} (\texttt{Qwen2.5-7B} \texttt{bf16} on \texttt{GSM8K-Hard}, $n=200$, NVIDIA L4, peak VRAM $17.876\text{ GB}$);
+(iv) \texttt{results/\allowbreak kill\_\allowbreak test\_\allowbreak v3\_\allowbreak results.json} (\texttt{Qwen2.5-3B} \texttt{bf16} curated cognitive-trap benchmark, $n=220$, NVIDIA L4, peak VRAM $8.91\text{ GB}$); and
+(v) \texttt{results/\allowbreak public\_\allowbreak llm\_\allowbreak benchmark\_\allowbreak stage3\_\allowbreak 14b\_\allowbreak results.json} (pre-upgrade fixed-$K_4$/$\gamma_{\mathrm{bts}}>0$ $n=100$ A100 reference on \texttt{Qwen2.5-14B} 4-bit used strictly for architectural ablation comparison).\par}
+
+% ============================================================================
+\section{Experimental Results}
+\label{sec:results}
+
+\subsection{Scaled Multi-Family Evaluation: Qwen2.5-14B and Llama-3.1-8B}
+\label{sec:res_scaled}
+
+Table~\ref{tab:main_scaled} and Figure~\ref{fig:main_scaled} report held-out accuracy across all six scaled benchmarks ($1{,}668$ test items total), while Table~\ref{tab:paired_stats} gives exact paired McNemar $p$-values, discordant win:loss counts ($n_{10}:n_{01}$), and $10{,}000$-resample paired bootstrap $95\%$ confidence intervals against every baseline.
+
+\begin{table}[t]
+\centering
+\caption{Scaled multi-family held-out accuracy (\%) across $1{,}668$ test items ($K=16$; source: \texttt{hodge\_\allowbreak stage4\_\allowbreak results.json}). \textbf{Hodge-Truth} finishes \#1 overall on \texttt{Qwen2.5-14B} ($43.26\%$), beats \texttt{DebSym} on $6/6$ benchmarks, and shields against severe debate collapse on \texttt{Llama-3.1-8B} ($+4.67\text{ pp}$ vs.\ \texttt{DebSym}, $p=6.17\times 10^{-5}$).}
+\label{tab:main_scaled}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llrrrrrrrrrr}
+\toprule
+\textbf{Model} & \textbf{Benchmark} & \textbf{$n$} & \textbf{Greedy@1} & \textbf{Maj@16} & \textbf{Self-Conf} & \textbf{BTS} & \textbf{Deb1} & \textbf{DebSym} & \textbf{Hodge (Ours)} & \textbf{Oracle@16} & \textbf{$\Delta$DebSym} \\
+\midrule
+\multirow{4}{*}{\shortstack[l]{\texttt{Qwen2.5-14B}\\(4-bit NF4)}}
+  & MATH-500      & 468   & 21.37 & 38.89 & 38.89 & 38.68 & 39.74 & 38.89 & \textbf{39.74} & 41.88 & +0.85 \\
+  & MMLU-Pro STEM & 300   & 27.67 & 38.00 & 38.00 & 37.00 & \textbf{39.00} & 38.33 & 38.67 & 45.67 & +0.34 \\
+  & GSM8K-Hard    & 300   & 41.67 & \textbf{54.00} & \textbf{54.00} & 41.33 & 52.00 & 53.00 & 53.33 & 66.00 & +0.33 \\
+  & \textbf{Pooled 14B} & \textbf{1,068} & \textbf{28.84} & \textbf{42.88} & \textbf{42.88} & \textbf{38.95} & \textbf{42.98} & \textbf{42.70} & \textbf{43.26} & \textbf{49.72} & \textbf{+0.56} \\
+\midrule
+\multirow{4}{*}{\shortstack[l]{\texttt{Llama-3.1-8B}\\(4-bit NF4)}}
+  & MMLU-Pro STEM & 200   & 21.50 & 36.00 & 36.00 & 35.00 & 33.50 & 34.50 & \textbf{36.50} & 46.00 & +2.00 \\
+  & MATH-500      & 200   & 30.50 & \textbf{46.00} & \textbf{46.00} & 43.50 & 31.50 & 36.00 & 41.00 & 57.50 & +5.00 \\
+  & GSM8K-Hard    & 200   & 22.50 & \textbf{35.50} & \textbf{35.50} & 35.00 & 23.00 & 27.50 & 34.50 & 50.00 & +7.00 \\
+  & \textbf{Pooled 8B} & \textbf{600} & \textbf{24.83} & \textbf{39.17} & \textbf{39.17} & \textbf{37.83} & \textbf{29.33} & \textbf{32.67} & \textbf{37.33} & \textbf{51.17} & \textbf{+4.67} \\
+\midrule
+\textbf{Combined} & \textbf{All 6 Scaled} & \textbf{1,668} & \textbf{27.40} & \textbf{41.55} & \textbf{41.55} & \textbf{38.55} & \textbf{38.07} & \textbf{39.09} & \textbf{41.13} & \textbf{50.24} & \textbf{+2.04} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.98\linewidth]{figures/fig1_14b_and_llama_main.pdf}
+  \caption{Primary scaled evaluation across $1{,}668$ held-out test items (\texttt{Qwen2.5-14B} and \texttt{Llama-3.1-8B}). (a) Grouped test accuracy with \texttt{Oracle@16} ceilings. (b) Paired difference \textbf{Hodge-Truth} minus \texttt{DebSym} ($6/6$ positive; \texttt{Llama-8B} pooled $+4.67\text{ pp}$, $p=6.17\times 10^{-5}$). (c) Paired difference \textbf{Hodge-Truth} minus \texttt{Maj@16}, showing \texttt{14B} \#1 overall alongside the honest \texttt{8B} \texttt{MATH-500} judge-capability boundary ($-5.00\text{ pp}$, $p=0.031$).}
+  \label{fig:main_scaled}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Exact two-sided paired McNemar $p$-values, discordant counts ($n_{10}:n_{01}$, Hodge wins : baseline wins), and $10{,}000$-resample paired bootstrap $95\%$ CIs for \textbf{Hodge-Truth} vs.\ baselines (source: \texttt{hodge\_\allowbreak stage4\_\allowbreak results.json}).}
+\label{tab:paired_stats}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llrrrrrrr}
+\toprule
+& & \multicolumn{3}{c}{\textbf{vs.\ DebSym}} & \multicolumn{3}{c}{\textbf{vs.\ Maj@16}} & \textbf{vs.\ BTS} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(lr){9-9}
+\textbf{Model / Suite} & \textbf{$n$} & \textbf{$\Delta$ (pp)} & \textbf{95\% CI ($n_{10}:n_{01}$)} & \textbf{McNemar $p$} & \textbf{$\Delta$ (pp)} & \textbf{95\% CI ($n_{10}:n_{01}$)} & \textbf{McNemar $p$} & \textbf{$\Delta$ (pp) / $p$} \\
+\midrule
+14B MATH-500      & 468   & +0.85 & [0.00, +1.92] (5 : 1)  & 0.2188 & +0.85 & [-0.85, +2.56] (10 : 6) & 0.4545 & +1.07 / 0.3833 \\
+14B MMLU-Pro STEM & 300   & +0.33 & [-1.33, +2.00] (4 : 3) & 1.0000 & +0.67 & [-1.67, +3.00] (8 : 6)  & 0.7905 & +1.67 / 0.4049 \\
+14B GSM8K-Hard    & 300   & +0.33 & [-1.33, +2.00] (4 : 3) & 1.0000 & -0.67 & [-3.33, +2.00] (7 : 9)  & 0.8036 & +12.00 / $2.10\times 10^{-7}$ \\
+\textbf{14B Pooled} & \textbf{1,068} & \textbf{+0.56} & \textbf{[-0.28, +1.40] (13 : 7)} & \textbf{0.2632} & \textbf{+0.37} & \textbf{[-0.84, +1.59] (25 : 21)} & \textbf{0.6587} & \textbf{+4.31 / $2.20\times 10^{-6}$} \\
+\midrule
+8B MMLU-Pro STEM  & 200   & +2.00 & [-1.50, +5.50] (9 : 5)  & 0.4240 & +0.50 & [-2.50, +3.50] (5 : 4)  & 1.0000 & +1.50 / 0.5811 \\
+8B MATH-500       & 200   & +5.00 & [+1.50, +9.00] (13 : 3) & 0.0213 & -5.00 & [-9.50, -1.00] (4 : 14) & 0.0309 & -2.50 / 0.3593 \\
+8B GSM8K-Hard     & 200   & +7.00 & [+3.00, +11.00] (16 : 2)& 0.0013 & -1.00 & [-4.50, +2.50] (5 : 7)  & 0.7744 & -0.50 / 1.0000 \\
+\textbf{8B Pooled} & \textbf{600} & \textbf{+4.67} & \textbf{[+2.50, +7.00] (38 : 10)} & \textbf{$6.17\times 10^{-5}$} & \textbf{-1.83} & \textbf{[-3.83, +0.17] (14 : 25)} & \textbf{0.1081} & \textbf{-0.50 / 0.7660} \\
+\midrule
+\textbf{Combined} & \textbf{1,668} & \textbf{+2.04} & \textbf{[+1.08, +3.00] (51 : 17)} & \textbf{$4.45\times 10^{-5}$} & \textbf{-0.42} & \textbf{[-1.50, +0.66] (39 : 46)} & \textbf{0.5154} & \textbf{+2.58 / $3.33\times 10^{-4}$} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Four statistically grounded conclusions stand out from Tables~\ref{tab:main_scaled}--\ref{tab:paired_stats}:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \textbf{Hodge-Truth finishes \#1 overall on Qwen2.5-14B ($43.26\%$), strictly beating \texttt{DebSym} on $3/3$ benchmarks.} Pooled across $1{,}068$ test problems, \textbf{Hodge-Truth} ($43.26\%$) outperforms \texttt{Greedy@1} ($28.84\%$, $+14.42\text{ pp}$, $170{:}16$, $p=1.14\times 10^{-33}$) and \texttt{BTS} ($38.95\%$, $+4.31\text{ pp}$, $70{:}24$, $p=2.20\times 10^{-6}$, 95\% CI $[+2.53, +6.09]$) with overwhelming statistical significance. Relative to \texttt{Maj@16} ($42.88\%$) and \texttt{DebSym} ($42.70\%$), we report honestly that the 14B pooled margins are modest directional gains ($+0.37\text{ pp}$, $25{:}21$, $p=0.6587$ vs.\ \texttt{Maj@16}; $+0.56\text{ pp}$, $13{:}7$, $p=0.2632$ vs.\ \texttt{DebSym}; $+0.28\text{ pp}$, $13{:}10$, $p=0.6776$ vs.\ \texttt{Deb1}), achieved at \emph{lower} token cost than \texttt{DebSym} while outperforming \texttt{Maj@16} on both \texttt{MATH-500} ($+0.85\text{ pp}$) and \texttt{MMLU-Pro STEM} ($+0.67\text{ pp}$) and tying within noise on \texttt{GSM8K-Hard} ($-0.67\text{ pp}$, $p=0.8036$).
+  \item \textbf{Strong, statistically significant shield against debate collapse on Llama-3.1-8B.} On \texttt{Meta-\allowbreak Llama-\allowbreak 3.1-\allowbreak 8B-\allowbreak Instruct} ($n=600$), uncalibrated pairwise debate collapses dramatically below \texttt{Maj@16} ($39.17\%$): \texttt{Deb1} drops to $29.33\%$ ($-9.83\text{ pp}$, $p=2.34\times 10^{-8}$) and even symmetrized \texttt{DebSym} plunges to $32.67\%$ ($-6.50\text{ pp}$, $23{:}62$, $p=2.77\times 10^{-5}$, 95\% CI $[-9.50, -3.50]$), losing $-10.00\text{ pp}$ on \texttt{MATH-500} ($6{:}26$, $p=5.35\times 10^{-4}$) and $-8.00\text{ pp}$ on \texttt{GSM8K-Hard} ($7{:}23$, $p=0.0052$). \textbf{Hodge-Truth} ($37.33\%$) beats \texttt{DebSym} across $3/3$ benchmarks by $+4.67\text{ pp}$ pooled ($38{:}10$, $p=6.17\times 10^{-5}$, 95\% CI $[+2.50, +7.00]$) and beats \texttt{Deb1} by $+8.00\text{ pp}$ ($65{:}17$, $p=8.95\times 10^{-8}$, 95\% CI $[+5.17, +11.00]$)---specifically $+7.00\text{ pp}$ on \texttt{GSM8K-Hard} ($16{:}2$, $p=0.0013$), $+5.00\text{ pp}$ on \texttt{MATH-500} ($13{:}3$, $p=0.0213$), and $+2.00\text{ pp}$ on \texttt{MMLU-Pro STEM} ($36.50\%$, finishing \#1 ahead of \texttt{Maj@16}'s $36.00\%$).
+  \item \textbf{Combined $1{,}668$-item dominance over every non-majority verifier.} Pooling all $1{,}668$ scaled test problems, \textbf{Hodge-Truth} ($41.13\%$) achieves strongly significant wins over \texttt{DebSym} ($39.09\%$, $+2.04\text{ pp}$, $51{:}17$, $p=4.45\times 10^{-5}$), \texttt{Deb1} ($38.07\%$, $+3.06\text{ pp}$, $78{:}27$, $p=6.49\times 10^{-7}$), \texttt{BTS} ($38.55\%$, $+2.58\text{ pp}$, $91{:}48$, $p=3.33\times 10^{-4}$), and \texttt{Greedy@1} ($27.40\%$, $+13.73\text{ pp}$, $262{:}33$, $p=2.06\times 10^{-45}$), while remaining statistically tied with \texttt{Maj@16} ($41.55\%$, $-0.42\text{ pp}$, $p=0.5154$).
+  \item \textbf{Honest judge-capability boundary on Llama-8B \texttt{MATH-500}.} Despite rescuing $+5.00\text{ pp}$ of \texttt{DebSym}'s $-10.00\text{ pp}$ collapse on \texttt{Llama-8B} \texttt{MATH-500}, \textbf{Hodge-Truth} ($41.00\%$) still trails \texttt{Maj@16} ($46.00\%$, $-5.00\text{ pp}$, $4{:}14$, $p=0.0309$, 95\% CI $[-9.50, -1.00]$). Two concrete mechanisms explain why: $90$ of the $142$ contested items entered via fragile-majority singleton admission into a noisy 8B mathematical judge, and the small $32$-item validation split selected $\gamma_{\mathrm{bts}}=0.15$ (the \emph{only} scaled benchmark with nonzero $\gamma_{\mathrm{bts}}$). When a frozen model's pairwise verification accuracy falls well below its $16$-sample voting accuracy, curl damping cuts the harm in half but cannot manufacture deductive skill the verifier lacks.
+\end{itemize}
+
+\noindent\textit{What this means in practice.} Whenever a practitioner wants test-time pairwise verification beyond \texttt{Maj@16}, \textbf{Hodge-Truth} strictly dominates symmetric debate across both model families---matching or edging ahead of \texttt{Maj@16} when the verifier is competent (14B) while preventing catastrophic debate regressions when the verifier is noisy (8B).
+
+% ----------------------------------------------------------------------------
+\subsection{Accuracy-vs.-Token Pareto Frontier and Honest Token Accounting}
+\label{sec:res_pareto}
+
+Table~\ref{tab:tokens_audit} and Figure~\ref{fig:pareto} present exact raw (zero-KV-discount) and KV-shared token ratios alongside simplicial Hodge algebraic diagnostics across all six scaled benchmarks.
+
+\begin{table}[t]
+\centering
+\caption{Exact token ratios relative to \texttt{Maj@16} ($1.0000\times$; \texttt{gen\_tok\_ratio} $= 1.0000\times$ everywhere) and simplicial Hodge algebraic audits across all $1{,}668$ scaled test items (source: \texttt{hodge\_\allowbreak stage4\_\allowbreak results.json}).}
+\label{tab:tokens_audit}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llrrrrrrrrrr}
+\toprule
+\textbf{Model} & \textbf{Benchmark} & \textbf{Hodge Raw} & \textbf{Hodge KV} & \textbf{DebSym} & \textbf{BTS} & \textbf{Contested} & \textbf{Sing.\ Adm.} & \textbf{$M\ge 3$} & \textbf{Max $\|\divop\psi\|_\infty$} & \textbf{$\overline{\rho}_{\mathrm{exact}}$} & \textbf{$\overline{\tau}_{\mathrm{rec}}$} \\
+\midrule
+\multirow{4}{*}{\texttt{Qwen2.5-14B}}
+  & MATH-500      & 1.0281$\times$ & 1.0246$\times$ & 1.0295$\times$ & 1.0154$\times$ & 89/468  & 74 & 0 & $1.78\times 10^{-15}$ & 0.9530 & 0.6963 \\
+  & MMLU-Pro STEM & 1.0440$\times$ & 1.0280$\times$ & 1.0433$\times$ & 1.0286$\times$ & 81/300  & 31 & 1 & $1.78\times 10^{-15}$ & 0.8924 & 0.5946 \\
+  & GSM8K-Hard    & 1.1429$\times$ & 1.1210$\times$ & 1.1478$\times$ & 1.0783$\times$ & 219/300 & 43 & 3 & $1.85\times 10^{-15}$ & 0.8778 & 0.6660 \\
+  & \textbf{Pooled 14B} & \textbf{1.0601$\times$} & \textbf{1.0482$\times$} & \textbf{1.0616$\times$} & \textbf{1.0344$\times$} & \textbf{389/1,068} & \textbf{148} & \textbf{4} & \textbf{$1.85\times 10^{-15}$} & --- & --- \\
+\midrule
+\multirow{4}{*}{\texttt{Llama-3.1-8B}}
+  & MMLU-Pro STEM & 1.0785$\times$ & 1.0504$\times$ & 1.0776$\times$ & 1.0510$\times$ & 102/200 & 49 & 2 & $8.88\times 10^{-16}$ & 0.7020 & 0.7348 \\
+  & MATH-500$^*$  & 1.1809$\times$ & 1.1382$\times$ & 1.1161$\times$ & 1.0660$\times$ & 142/200 & 90 & 1 & $2.64\times 10^{-15}$ & 0.8286 & 0.7348 \\
+  & GSM8K-Hard    & 1.1682$\times$ & 1.1395$\times$ & 1.1584$\times$ & 1.0940$\times$ & 181/200 & 68 & 6 & $9.25\times 10^{-16}$ & 0.7337 & 0.5272 \\
+  & \textbf{Pooled 8B} & \textbf{1.1364$\times$} & \textbf{1.1032$\times$} & \textbf{1.1117$\times$} & \textbf{1.0673$\times$} & \textbf{425/600} & \textbf{207} & \textbf{9} & \textbf{$2.64\times 10^{-15}$} & --- & --- \\
+\bottomrule
+\multicolumn{12}{l}{\scriptsize $^*$Only scaled benchmark where validation selected $\gamma_{\mathrm{bts}}=0.15$ ($70{,}701$ meta-crowd prefill tokens); all other $5/6$ runs selected $\gamma_{\mathrm{bts}}=0.0$ ($0$ meta-crowd tokens).}
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.98\linewidth]{figures/fig2_pareto_accuracy_tokens.pdf}
+  \caption{Accuracy-vs.-token Pareto frontier and per-benchmark overhead breakdown. (a) On pooled \texttt{Qwen2.5-14B} ($n=1{,}068$), \textbf{Hodge-Truth} strictly Pareto-dominates \texttt{DebSym} on \emph{both} accuracy ($43.26\%$ vs.\ $42.70\%$) and raw token cost ($1.0601\times < 1.0616\times$; $1.0482\times$ KV-shared), with stable accuracy across the \texttt{early\_exit\_frac} sweep ($0.625\text{--}1.0$). (b) Honest extra prefill overhead per benchmark.}
+  \label{fig:pareto}
+\end{figure}
+
+Key efficiency and architectural-upgrade findings:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \textbf{Strict Pareto dominance over \texttt{DebSym} on 14B.} Because validation calibration selected $\gamma_{\mathrm{bts}}=0.0$ on all $3/3$ \texttt{Qwen2.5-14B} benchmarks ($0$ meta-crowd tokens) and smart $K_3$ escalation kept $385/389$ contested items at compact $K_2$ pairs while early-exiting $679/1{,}068$ confident consensus items ($63.6\%$), \textbf{Hodge-Truth} uses \emph{fewer} raw tokens than \texttt{DebSym} pooled ($1.0601\times$ vs.\ $1.0616\times$: $-0.14\text{ pp}$ on \texttt{MATH-500} and $-0.49\text{ pp}$ on \texttt{GSM8K-Hard}) and only $1.0482\times$ with prefix KV-sharing ($+2.46\%$ on \texttt{MATH-500}, $+2.80\%$ on \texttt{MMLU-Pro STEM}).
+  \item \textbf{Architectural ablation vs.\ fixed-$K_4$/$\gamma_{\mathrm{bts}}>0$ baseline.} Comparing against our pre-upgrade fixed-$K_4$ run on \texttt{Qwen2.5-14B} ($n=100$/benchmark, \texttt{public\_\allowbreak llm\_\allowbreak benchmark\_\allowbreak stage3\_\allowbreak 14b\_\allowbreak results.json}) isolates the exact value of Steps~1 and~5: eliminating unnecessary $K_4$ expansion and always-on meta-crowd queries slashed \texttt{GSM8K-Hard} raw token overhead in half from $1.2763\times$ ($21/45$ contested items at $M\ge 3$) down to $1.1429\times$ ($3/219$ at $M\ge 3$), while adaptive fragile-majority admission lifted \texttt{MATH-500} minority-truth recovery from $20.00\%$ ($1/5$) to $71.43\%$ ($10/14$) and swung \texttt{Hodge} vs.\ \texttt{DebSym} from $-1.00\text{ pp}$ and $-2.00\text{ pp}$ on \texttt{MATH-500}/\texttt{MMLU-Pro} to $+0.85\text{ pp}$ and $+0.34\text{ pp}$!
+  \item \textbf{Flat, robust early-exit Pareto frontier.} Sweeping $\theta_{\mathrm{ee}} \in \{0.625, 0.75, 0.8125, 0.875, 1.0\}$ at frozen validation parameters confirms virtually zero sensitivity: pooled 14B accuracy sits at $43.35\%$ ($1.0574\times$ raw / $1.0461\times$ KV-shared) at $\theta_{\mathrm{ee}}=0.625$ and $43.26\%$ ($1.0601\times$) at the validation-selected $\theta_{\mathrm{ee}}=0.875$, while pooled \texttt{Llama-8B} remains flat at $37.33\%$ across all five thresholds (Appendix Table~\ref{tab:val_cal}).
+\end{itemize}
+
+\noindent\textit{What this means in practice.} Hodge-Truth adds only $2.5\%\text{--}12.1\%$ KV-shared prefill tokens on 14B (and strictly $0$ extra generated tokens), costing less than symmetric debate while delivering higher accuracy on every single benchmark.
+
+% ----------------------------------------------------------------------------
+\subsection{Minority-Truth Recovery and Curl-Damped Debate Protection}
+\label{sec:res_minority}
+
+Table~\ref{tab:minority_recovery} and Figure~\ref{fig:minority_curl} dissect the exact trade-off between recovering minority truth (when \texttt{Maj@16} is wrong yet the gold answer appears in the $16$-rollout pool) and protecting majority-correct answers from noisy judge flips.
+
+\begin{table}[t]
+\centering
+\caption{Minority-truth ($n_{\mathrm{gold}}\ge 1$, \texttt{Maj@16} wrong) and credible-minority ($n_{\mathrm{gold}}\ge 2$, \texttt{Maj@16} wrong) recovery accuracy (\%) across all six scaled benchmarks (\texttt{Maj@16} $= 0.00\%$ by definition; source: \texttt{hodge\_\allowbreak stage4\_\allowbreak results.json}).}
+\label{tab:minority_recovery}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llrrrrrrrrrr}
+\toprule
+& & \multicolumn{5}{c}{\textbf{All Minority-Truth ($n_{\mathrm{gold}} \ge 1$)}} & \multicolumn{5}{c}{\textbf{Credible Minority ($n_{\mathrm{gold}} \ge 2$)}} \\
+\cmidrule(lr){3-7}\cmidrule(lr){8-12}
+\textbf{Model} & \textbf{Benchmark} & \textbf{$n$} & \textbf{BTS} & \textbf{Deb1} & \textbf{DebSym} & \textbf{Hodge} & \textbf{$n$} & \textbf{BTS} & \textbf{Deb1} & \textbf{DebSym} & \textbf{Hodge} \\
+\midrule
+\multirow{3}{*}{\texttt{Qwen2.5-14B}}
+  & MATH-500      & 14 & 35.71 & 57.14 & 78.57 & \textbf{71.43} & 6  & 50.00 & 50.00 & 66.67 & \textbf{50.00} \\
+  & MMLU-Pro STEM & 23 & 21.74 & 43.48 & 43.48 & \textbf{34.78} & 11 & 36.36 & 54.55 & 45.45 & \textbf{45.45} \\
+  & GSM8K-Hard    & 36 &  8.33 & 13.89 & 25.00 & \textbf{19.44} & 17 & 17.65 & 23.53 & 47.06 & \textbf{35.29} \\
+\midrule
+\multirow{3}{*}{\texttt{Llama-3.1-8B}}
+  & MMLU-Pro STEM & 20 &  5.00 & 45.00 & 50.00 & \textbf{25.00} & 10 & 10.00 & 60.00 & 60.00 & \textbf{30.00} \\
+  & MATH-500      & 23 &  0.00 & 34.78 & 26.09 & \textbf{17.39} & 10 &  0.00 & 40.00 & 30.00 & \textbf{20.00} \\
+  & GSM8K-Hard    & 29 &  6.90 & 34.48 & 24.14 & \textbf{17.24} & 15 &  0.00 & 53.33 & 33.33 & \textbf{26.67} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.98\linewidth]{figures/fig3_minority_recovery_and_curl.pdf}
+  \caption{Mechanistic dissection of minority recovery and debate-collapse shielding. (a) Minority-truth and credible-minority recovery rates when \texttt{Maj@16} fails. (b) On \texttt{Llama-3.1-8B}, lower exactness $\overline{\rho}_{\mathrm{exact}}$ ($0.70\text{--}0.83$) and lower recency consistency $\overline{\tau}_{\mathrm{recency}}$ ($0.53\text{--}0.73$) automatically shrink effective trust $\rho_{\mathrm{trust}}$, shielding \textbf{Hodge-Truth} by $+2.0$ to $+7.0\text{ pp}$ as \texttt{DebSym} collapses up to $-10.0\text{ pp}$ below \texttt{Maj@16}.}
+  \label{fig:minority_curl}
+\end{figure}
+
+Look closely at the subtle, illuminating mechanism revealed by Table~\ref{tab:minority_recovery} and Figure~\ref{fig:minority_curl}(b):
+\begin{itemize}[leftmargin=*,nosep]
+  \item \textbf{Why raw minority recovery alone is a misleading metric.} On \texttt{Llama-3.1-8B}, \texttt{Deb1} and \texttt{DebSym} show higher raw overturn rates on minority-truth items (e.g.\ \texttt{DebSym} $50.00\%$ vs.\ \textbf{Hodge-Truth} $25.00\%$ on \texttt{MMLU-Pro STEM}), yet they \emph{lose} badly on full test accuracy ($-2.00$ to $-7.00\text{ pp}$ behind \textbf{Hodge-Truth})! Why? Because an uncalibrated judge that recklessly overturns majority votes picks up some minority hits purely by flipping often, while destroying far more majority-correct answers ($62$ losses vs.\ $23$ wins for \texttt{DebSym} vs.\ \texttt{Maj@16} pooled on \texttt{Llama-8B}!).
+  \item \textbf{Exact quantitative mechanism of curl and recency damping.} On \texttt{Qwen2.5-14B}, mean exactness $\overline{\rho}_{\mathrm{exact}}$ stays high ($0.8778\text{--}0.9530$), letting \textbf{Hodge-Truth} recover $71.43\%$ of \texttt{MATH-500} minority-truth items ($10/14$, vs.\ $0\%$ \texttt{Maj@16}) and $45.45\%$ of \texttt{MMLU-Pro STEM} credible-minority items while keeping net discordant wins positive over both \texttt{Maj@16} ($25{:}21$) and \texttt{DebSym} ($13{:}7$). On \texttt{Llama-3.1-8B}, by contrast, $\overline{\rho}_{\mathrm{exact}}$ drops sharply to $0.7020$ (\texttt{MMLU-Pro}), $0.8286$ (\texttt{MATH-500}), and $0.7337$ (\texttt{GSM8K-Hard}), while $\overline{\tau}_{\mathrm{recency}}$ falls to $0.5272$ on \texttt{GSM8K-Hard} (mean recency defect $\overline{\Gamma} = 1.3434$). Through Eq.~\eqref{eq:trust_alpha}, effective trust $\rho_{\mathrm{trust}} = \rho_{\mathrm{exact}}\sqrt{\tau_{\mathrm{recency}}}$ drops from $\sim 0.80$ on \texttt{14B MATH-500} down to $\sim 0.53$ on \texttt{8B GSM8K-Hard}, automatically tightening majority protection right where \texttt{DebSym} collapses by $-8.00\text{ pp}$!
+  \item \textbf{Exact machine-precision Hodge orthogonality.} Across every contested problem in all $6$ scaled benchmarks, the maximum discrete divergence of the curl residual satisfies $\|\divop_\mu \psi_{\mathrm{curl}}\|_\infty \le 2.64\times 10^{-15}$ (Table~\ref{tab:tokens_audit}), verifying Proposition~\ref{prop:hodge} to IEEE-754 \texttt{fp64} machine precision.
+\end{itemize}
+
+\noindent\textit{What this means in practice.} Good reasoning aggregation is a precision-recall problem on majority overturns: \textbf{Hodge-Truth} wins over \texttt{DebSym} on $6/6$ scaled benchmarks precisely because $\rho_{\mathrm{exact}}$ and $\tau_{\mathrm{recency}}$ refuse to overturn sound majorities unless pairwise verification is both transitive and order-consistent.
+
+% ----------------------------------------------------------------------------
+\subsection{Cross-Scale Synthesis (\texorpdfstring{$2{,}268$}{2,268} Public Items) and Curated Cognitive-Trap Audit}
+\label{sec:res_cross_scale}
+
+To test behavior across precision regimes and map the full judge-capability phase boundary, Table~\ref{tab:cross_scale} and Figure~\ref{fig:cross_scale} synthesize our $1{,}668$-item 4-bit scaled suite with unquantized \texttt{Qwen/\allowbreak Qwen2.5-\allowbreak 7B-\allowbreak Instruct} (\texttt{bf16}, $n=600$: $200$ each on \texttt{MMLU-Pro STEM}, \texttt{MATH-500}, and \texttt{GSM8K-Hard} $\to 2{,}268$ total public held-out items) plus our $220$-item curated cognitive-trap benchmark on \texttt{Qwen/\allowbreak Qwen2.5-\allowbreak 3B-\allowbreak Instruct} (\texttt{bf16}).
+
+\begin{table}[t]
+\centering
+\caption{Cross-scale unquantized \texttt{Qwen2.5-7B} (\texttt{bf16}, $n=600$) and curated cognitive-trap benchmark on \texttt{Qwen2.5-3B} (\texttt{bf16}, $n=220$; sources: \texttt{public\_\allowbreak llm\_\allowbreak benchmark\_\allowbreak 14b\_\allowbreak math500\_\allowbreak results.json}, \texttt{public\_\allowbreak llm\_\allowbreak benchmark\_\allowbreak results.json}, \texttt{kill\_\allowbreak test\_\allowbreak v3\_\allowbreak results.json}). \textbf{Hodge-Truth} finishes \#1 on \texttt{7B MMLU-Pro STEM}, \texttt{7B MATH-500}, and \texttt{3B Curated Traps}, completing a $10/10$ win sweep over \texttt{DebSym}.}
+\label{tab:cross_scale}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llrrrrrrrrrr}
+\toprule
+\textbf{Model / Suite} & \textbf{Split / Bench} & \textbf{$n$} & \textbf{Greedy/P@1} & \textbf{Maj@16} & \textbf{Conf} & \textbf{BTS} & \textbf{Deb1} & \textbf{DebSym} & \textbf{Hodge (Ours)} & \textbf{Tok Raw / KV} & \textbf{$\Delta$DebSym} \\
+\midrule
+\multirow{4}{*}{\shortstack[l]{\texttt{Qwen2.5-7B}\\(\texttt{bf16}, Public)}}
+  & MMLU-Pro STEM & 200 & 32.00 & 46.50 & 46.50 & 45.50 & 40.00 & 45.00 & \textbf{47.50} & 1.125 / 1.075$\times$ & +2.50 \\
+  & MATH-500      & 200 & 42.00 & 53.50 & 53.50 & 51.00 & 49.50 & 51.50 & \textbf{54.00} & 1.076 / 1.056$\times$ & +2.50 \\
+  & GSM8K-Hard    & 200 & 52.00 & \textbf{64.00} & \textbf{64.00} & 54.00 & 44.00 & 57.00 & 61.50 & 1.347 / 1.283$\times$ & +4.50 \\
+  & \textbf{Pooled 7B} & \textbf{600} & \textbf{42.00} & \textbf{54.67} & \textbf{54.67} & \textbf{50.17} & \textbf{44.50} & \textbf{51.17} & \textbf{54.33} & \textbf{1.171 / 1.127$\times$} & \textbf{+3.17} \\
+\midrule
+\multirow{3}{*}{\shortstack[l]{\texttt{Qwen2.5-3B}\\(\texttt{bf16}, Traps)}}
+  & Full Suite    & 220 & 60.82 & 67.27 & 68.64 & 41.82$^\dagger$ & 54.55 & 67.73 & \textbf{75.91} & 1.176$\times$ & +8.18 \\
+  & Minority Trap &  53 & 25.47 &  7.55 & 11.32 & 35.85$^\dagger$ & \textbf{81.13} & 52.83 & 62.26 & --- & +9.43 \\
+  & Easy Compl.   & 167 & 72.04 & 86.23 & \textbf{86.83} & 43.71$^\dagger$ & 46.11 & 72.46 & 80.24 & --- & +7.78 \\
+\bottomrule
+\multicolumn{12}{l}{\scriptsize $^\dagger$Unstripped Logit-BTS; answer-stripped shrunk BTS reaches $51.36\%$ full ($33.96\%$ minority, $56.89\%$ easy), still $24.55\text{ pp}$ behind \textbf{Hodge-Truth}.}
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.98\linewidth]{figures/fig4_cross_scale_7b_8b_14b.pdf}
+  \caption{Cross-scale synthesis and judge-capability phase boundary across $2{,}268$ public items ($3$ model configurations) plus $220$ curated traps. (a) Pooled accuracy across scales. (b) Plotting $(\texttt{DebSym} - \texttt{Maj@16})$ against $(\texttt{Hodge} - \texttt{Maj@16})$ reveals a crisp phase boundary: all $9/9$ public settings ($10/10$ including 3B traps) sit strictly above $y=x$, shielding weak-judge collapse on the left ($+4.5$ to $+7.0\text{ pp}$) and beating \texttt{Maj@16} in the competent-judge regime on the right ($5/6$ positive).}
+  \label{fig:cross_scale}
+\end{figure}
+
+Three overarching insights emerge from Table~\ref{tab:cross_scale} and Figure~\ref{fig:cross_scale}:
+\begin{enumerate}[leftmargin=*,nosep]
+  \item \textbf{Unbroken $10/10$ win rate over symmetric debate across $2{,}488$ held-out items.} On unquantized \texttt{Qwen2.5-7B} (\texttt{bf16}), \textbf{Hodge-Truth} finishes \#1 overall on \texttt{MMLU-Pro STEM} ($47.50\%$ vs.\ $46.50\%$ \texttt{Maj@16} and $45.00\%$ \texttt{DebSym}; credible-minority recovery $57.89\%$ vs.\ $31.58\%$ \texttt{DebSym}, $+26.31\text{ pp}$!) and \#1 overall on \texttt{MATH-500} ($54.00\%$ vs.\ $53.50\%$ \texttt{Maj@16} and $51.50\%$ \texttt{DebSym}), while shielding $+4.50\text{ pp}$ of \texttt{DebSym}'s $-7.00\text{ pp}$ collapse on \texttt{GSM8K-Hard} ($61.50\%$ vs.\ $57.00\%$). Across all $9$ public model-benchmark pairs ($3$ on 14B, $3$ on Llama-8B, $3$ on 7B) plus curated traps, \textbf{Hodge-Truth} beats \texttt{DebSym} $10/10$ times, with $\|\divop_\mu \psi_{\mathrm{curl}}\|_\infty \le 6.81\times 10^{-15}$ throughout.
+  \item \textbf{Dramatic $+8.64\text{ pp}$ gain on cognitive traps and vivid position-bias proof.} On the $220$-item curated trap benchmark (\texttt{Qwen2.5-3B}), where genuine minority-truth traps make up $53/220$ items, \textbf{Hodge-Truth} reaches $\mathbf{75.91\%}$---beating \texttt{Maj@16} by $+8.64\text{ pp}$ ($67.27\%$), \texttt{Conf-Vote} by $+7.27\text{ pp}$ ($68.64\%$), \texttt{DebSym} by $+8.18\text{ pp}$ ($67.73\%$), \texttt{Deb1} by $+21.36\text{ pp}$ ($54.55\%$), and \texttt{Logit-BTS} by $+34.09\text{ pp}$ ($41.82\%$), while slashing majority trap-selection rate from $18.64\%$ (\texttt{Maj}) and $27.27\%$ (\texttt{BTS}) down to $12.27\%$. Look at the stark breakdown of \texttt{Deb1}: it scores $81.13\%$ on minority traps solely because severe recency bias blindly picks Proposal 2 (the challenger), causing it to crash to $46.11\%$ on the $167$ easy items! \textbf{Hodge-Truth} recovers $62.26\%$ of minority traps ($+54.72\text{ pp}$ vs.\ \texttt{Maj@16}) while preserving $80.24\%$ on easy items ($+34.13\text{ pp}$ over \texttt{Deb1}, $+7.78\text{ pp}$ over \texttt{DebSym}).
+  \item \textbf{The Judge-Capability Phase Boundary and why 7B \texttt{bf16} raw accuracy exceeds 14B 4-bit.} Figure~\ref{fig:cross_scale}(b) plots $(\texttt{DebSym} - \texttt{Maj@16})$ on the horizontal axis as a direct empirical measure of pairwise judge competence. In the \emph{weak-judge regime} ($\texttt{DebSym} - \texttt{Maj@16} \le -2.5\text{ pp}$: \texttt{8B MATH-500}, \texttt{8B GSM8K-Hard}, \texttt{7B GSM8K-Hard}), \textbf{Hodge-Truth} sits high above $y=x$, cutting judge-induced losses by $50\%\text{--}88\%$ ($+4.5$ to $+7.0\text{ pp}$ over \texttt{DebSym}). In the \emph{competent-judge regime} ($\texttt{DebSym} - \texttt{Maj@16} > -2.5\text{ pp}$), \textbf{Hodge-Truth} crosses into the positive quadrant and beats \texttt{Maj@16} on $5/6$ public settings! Finally, we note transparently why unquantized \texttt{Qwen2.5-7B} (\texttt{bf16}) achieves higher raw \texttt{Oracle@16} and \texttt{Maj@16} than 4-bit \texttt{Qwen2.5-14B} ($59.5\%$ vs.\ $41.9\%$ \texttt{Oracle@16} on \texttt{MATH-500}): under our fixed $192/240$-token generation cap, the more verbose 14B model averages $226.8$ generated tokens per \texttt{MATH-500} rollout (vs.\ $193.8$ for 7B \texttt{bf16}) and $172.6\text{--}173.1$ tokens on $192$-token tasks (vs.\ $152.1\text{--}160.5$ for 7B \texttt{bf16}), truncating more rollouts before \texttt{Final Answer:} alongside 4-bit NF4 quantization noise. Crucially, all aggregators share the identical rollout pool within each model, so every within-model comparison is 100\% apples-to-apples.
+\end{enumerate}
+
+\FloatBarrier
+
+% ============================================================================
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Test-time compute scaling and self-consistency.}
+Chain-of-thought prompting \citep{wei2022chain} combined with multi-sample majority voting (\texttt{Self-Consistency}, \citealp{wang2023selfconsistency}) established that test-time sampling yields large reasoning gains without weight updates, and \citet{snell2025scaling} showed that optimal test-time allocation can outperform pretraining scale. Process reward models \citep{lightman2024lets} and trained outcome verifiers \citep{cobbe2021training} improve selection substantially but require extensive labeled verification corpora. \textbf{Hodge-Truth} operates strictly zero-retrain on frozen models, adding only $2.5\%\text{--}12.1\%$ KV-shared prefill tokens and $0$ generated tokens.
+
+\paragraph{Multi-agent debate and LLM-as-a-judge biases.}
+\citet{du2024improving} demonstrated that multi-agent cross-examination can correct individual reasoning mistakes, yet subsequent studies exposed acute vulnerabilities in LLM self-judging: strong presentation-order and verbosity biases \citep{zheng2023judging,wang2024large} and failures of intrinsic self-correction without external feedback \citep{huang2024large}. Balanced position swapping \citep{wang2024large} (our \texttt{DebSym} baseline) cancels first-order slot bias, but discards the magnitude of judge self-contradiction and ignores multi-candidate cycles. Our recency-defect conductance $\mu_{uv}$, reliability $\tau_{\mathrm{recency}}$, and simplicial curl decomposition directly turn both order contradiction and Condorcet cycles into quantitative trust gates.
+
+\paragraph{Combinatorial Hodge theory, paired comparisons, and crowd wisdom.}
+Classical paired-comparison models \citep{bradley1952rank} assume globally transitive utilities, whereas real pairwise votes exhibit Condorcet cycles \citep{condorcet1785essai}. \citet{jiang2011statistical} introduced HodgeRank, using discrete combinatorial Hodge theory on simplicial complexes \citep{lim2020hodge} to orthogonally separate global gradient rankings from local triangle curl and harmonic loops. Meanwhile, \citet{prelec2004bayesian,prelec2017solution} introduced the Bayesian Truth Serum (\texttt{BTS}) to identify surprisingly popular minority truths in human crowds. Our framework unifies both lineages for frozen LLMs: coupling conductance-weighted HodgeRank with orientation-defect trust and an optional defeat-gated, James--Stein shrunk \citep{james1961estimation} Prelec term.
+
+% ============================================================================
+\section{Limitations, Scope, and Future Directions}
+\label{sec:limitations}
+
+To keep our claims strictly bounded by what the theory and data show, we highlight five explicit limitations:
+\begin{enumerate}[leftmargin=*,nosep]
+  \item \textbf{Modest non-significant directional gains over \texttt{Maj@16} on 14B.} While \textbf{Hodge-Truth} finishes \#1 overall on \texttt{Qwen2.5-14B} ($n=1{,}068$) and strongly beats \texttt{BTS} ($p=2.20\times 10^{-6}$) and \texttt{Greedy@1} ($p=1.14\times 10^{-33}$), its pooled margins over \texttt{Maj@16} ($+0.37\text{ pp}$, $p=0.6587$) and \texttt{DebSym} ($+0.56\text{ pp}$, $p=0.2632$) are modest because the vast majority of public benchmark problems are majority-correct rather than deceptive minority-truth traps (unlike the $24.1\%$ trap density on our 3B suite, where \textbf{Hodge-Truth} gains $+8.64\text{ pp}$).
+  \item \textbf{Hard judge-capability boundary on weak verifiers.} On \texttt{Llama-3.1-8B} \texttt{MATH-500}, even though \textbf{Hodge-Truth} rescues $+5.00\text{ pp}$ of \texttt{DebSym}'s $-10.00\text{ pp}$ collapse ($p=0.0213$), it still trails \texttt{Maj@16} by $-5.00\text{ pp}$ ($p=0.0309$). When the generator's own pairwise judge is markedly weaker than its $16$-sample majority vote, curl-and-recency damping attenuates harm rather than eliminating it; pairing Hodge aggregation with a stronger cross-family verifier is a natural next step.
+  \item \textbf{Small validation splits ($n_{\mathrm{val}}=32$) and nonzero $\gamma_{\mathrm{bts}}$ variance.} Using $n_{\mathrm{val}}=32$ kept validation compute lean and selected the optimal zero-overhead $\gamma_{\mathrm{bts}}=0.0$ on $5/6$ scaled benchmarks, but selected $\gamma_{\mathrm{bts}}=0.15$ on \texttt{Llama-8B} \texttt{MATH-500}, adding $70{,}701$ meta-crowd tokens ($1.1809\times$ raw ratio) without helping accuracy. Fixing $\gamma_{\mathrm{bts}}=0$ by default or enlarging $n_{\mathrm{val}}$ would eliminate this variance.
+  \item \textbf{Fixed $192/240$-token generation cap and 4-bit NF4 quantization.} Strict token budgets enabled $1{,}668$-item $K=16$ evaluation on a single $22\text{ GiB}$ L4 GPU, but truncated verbose 14B rollouts ($226.8/240$ average tokens on \texttt{MATH-500}). Evaluating full-precision (\texttt{bf16}) 14B--70B models with $1{,}024+$ token budgets remains future work.
+  \item \textbf{Sparse $M \ge 3$ simplex incidence under strict $K_3$ escalation and single seed.} Smart $K_3$ escalation intentionally kept $801/814$ contested scaled items at $M=2$ (only $13$ items triggered $K_3$, compared to $77/216$ contested items at $M \ge 3$ in our unconstrained 7B \texttt{bf16} runs). Thus on the scaled suite, curl damping ($M \ge 3$) acts selectively on genuinely fractured multi-way splits, while orientation-defect trust $\tau_{\mathrm{recency}}$ carries the primary protective load on $M=2$ binary splits. Finally, all runs use a single deterministic split seed (\texttt{seed=0}).
+\end{enumerate}
+
+% ============================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+Aggregating test-time chain-of-thought rollouts on frozen LLMs requires balancing two competing risks: missing minority-truth answers when majority voting locks onto a deceptive heuristic, and collapsing below majority voting when an order-biased or cyclic pairwise judge overturns sound majorities. By formulating pairwise cross-examination as a conductance-weighted discrete Hodge--Helmholtz problem over a compact candidate simplex $K_M$, \textbf{Hodge-Truth} separates transitive deductive truth from Condorcet curl to machine precision ($<10^{-14}$), quantifies presentation-order self-contradiction via $\tau_{\mathrm{recency}}$, and dynamically shields the empirical prior whenever verification grows noisy. Across $2{,}488$ held-out reasoning problems spanning four model configurations and two model families, \textbf{Hodge-Truth} beats symmetric debate on $10/10$ evaluated settings ($+2.04\text{ pp}$ combined over $1{,}668$ scaled items, $p=4.45\times 10^{-5}$; $+4.67\text{ pp}$ on \texttt{Llama-3.1-8B}, $p=6.17\times 10^{-5}$), finishes \#1 overall on \texttt{Qwen2.5-14B} at lower token cost than \texttt{DebSym} ($1.0601\times < 1.0616\times$, $1.0000\times$ generated tokens), and transparently maps the exact judge-capability phase boundary. Code, tests, and JSON logs are available at \url{https://github.com/Tuafo/krein-bts-align}.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\newpage
+\appendix
+
+% ============================================================================
+\section{Validation Calibration, Early-Exit Pareto Frontier, and Hardware Budgets}
+\label{app:calibration}
+
+Table~\ref{tab:val_cal} records the exact validation-selected hyperparameters, validation accuracies, and the full held-out test \texttt{early\_exit\_frac} Pareto sweep logged in \texttt{results/\allowbreak hodge\_\allowbreak stage4\_\allowbreak results.json} across all six scaled benchmarks.
+
+\begin{table}[htbp]
+\centering
+\caption{Validation-only selected hyperparameters ($n_{\mathrm{val}}=32$, zero test peeking) and diagnostic test accuracy / raw token ratio across the \texttt{early\_exit\_frac} sweep (source: \texttt{hodge\_\allowbreak stage4\_\allowbreak results.json}).}
+\label{tab:val_cal}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llrrrrrrrrrr}
+\toprule
+& & \multicolumn{6}{c}{\textbf{Frozen Val-Selected Config ($n_{\mathrm{val}}=32$)}} & \multicolumn{4}{c}{\textbf{Test Pareto Sweep: Acc (\%) / Raw Tok Ratio}} \\
+\cmidrule(lr){3-8}\cmidrule(lr){9-12}
+\textbf{Model} & \textbf{Benchmark} & \textbf{$\alpha_{\max}$} & \textbf{$E_0$} & \textbf{$\eta_\phi$} & \textbf{$\gamma_{\mathrm{bts}}$} & \textbf{$\lambda$} & \textbf{$\theta_{\mathrm{ee}}$} & \textbf{EE=0.625} & \textbf{EE=0.750} & \textbf{EE=0.875} & \textbf{EE=1.000} \\
+\midrule
+\multirow{3}{*}{\texttt{Qwen2.5-14B}}
+  & MATH-500      & 0.35 & 0.25 & 1.50 & 0.00 & 0.50 & 0.8750 & 39.74 / 1.0278 & 39.74 / 1.0281 & 39.74 / 1.0281 & 39.74 / 1.0284 \\
+  & MMLU-Pro STEM & 0.85 & 0.40 & 1.00 & 0.00 & 0.50 & 0.8750 & 38.67 / 1.0410 & 38.67 / 1.0436 & 38.67 / 1.0440 & 38.67 / 1.0440 \\
+  & GSM8K-Hard    & 0.35 & 0.25 & 1.50 & 0.00 & 0.50 & 0.8750 & 53.67 / 1.1361 & 53.33 / 1.1405 & 53.33 / 1.1429 & 53.33 / 1.1429 \\
+\midrule
+\multirow{3}{*}{\texttt{Llama-3.1-8B}}
+  & MMLU-Pro STEM & 0.65 & 0.30 & 1.00 & 0.00 & 0.50 & 0.8125 & 36.50 / 1.0779 & 36.50 / 1.0785 & 36.50 / 1.0785 & 36.50 / 1.0785 \\
+  & MATH-500      & 0.85 & 0.40 & 1.00 & 0.15 & 0.50 & 0.8750 & 41.50 / 1.1751 & 41.00 / 1.1809 & 41.00 / 1.1809 & 41.00 / 1.1809 \\
+  & GSM8K-Hard    & 0.65 & 0.30 & 1.00 & 0.00 & 0.50 & 0.8750 & 34.00 / 1.1632 & 34.50 / 1.1674 & 34.50 / 1.1682 & 34.50 / 1.1690 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\paragraph{Hardware footprint, checkpointing, and pre-upgrade ablation reference.}
+{\sloppy All $1{,}668$ scaled test evaluations ran cleanly on a single $22.03\text{ GiB}$ NVIDIA L4 GPU with atomic every-$100$-item checkpointing (\texttt{checkpoint\_\allowbreak every=100}, \texttt{q\_\allowbreak batch\_\allowbreak eff=6}, \texttt{prefill\_\allowbreak batch\_\allowbreak eff=24}): 4-bit \texttt{Qwen/\allowbreak Qwen2.5-\allowbreak 14B-\allowbreak Instruct} loaded at $9.360\text{ GB}$ and peaked at $12.779\text{ GB}$ across \texttt{MATH-500} ($8{,}872.05\text{ s}$ wall), \texttt{MMLU-Pro STEM} ($4{,}110.43\text{ s}$), and \texttt{GSM8K-Hard} ($4{,}879.37\text{ s}$); 4-bit \texttt{NousResearch/\allowbreak Meta-\allowbreak Llama-\allowbreak 3.1-\allowbreak 8B-\allowbreak Instruct} loaded at $5.407\text{ GB}$ and peaked at $7.741\text{ GB}$ across \texttt{MMLU-Pro STEM} ($983.92\text{ s}$), \texttt{MATH-500} ($2{,}741.05\text{ s}$), and \texttt{GSM8K-Hard} ($2{,}165.00\text{ s}$). Notice that on every benchmark, pairwise Hodge scoring consumes at most $3.6\%$ of rollout wall time (from $0.74\%$ on full \texttt{MATH-500}, $55.91\text{ s}$ vs.\ $7{,}549.82\text{ s}$, up to $3.50\%$ on 14B \texttt{GSM8K-Hard}, $132.35\text{ s}$ vs.\ $3{,}780.94\text{ s}$). For reference, the pre-upgrade fixed-$K_4$/$\gamma_{\mathrm{bts}}=0.15$ A100 run in \texttt{results/\allowbreak public\_\allowbreak llm\_\allowbreak benchmark\_\allowbreak stage3\_\allowbreak 14b\_\allowbreak results.json} ($n=100$ each on 4-bit \texttt{Qwen2.5-14B}, peak VRAM $16.273\text{ GB}$) scored \texttt{Hodge} $40.0\%$ vs.\ \texttt{DebSym} $42.0\%$ on \texttt{MMLU-Pro STEM} ($1.0706\times$ raw), $44.0\%$ vs.\ $45.0\%$ on \texttt{MATH-500} ($1.0126\times$, $n_{\mathrm{contested}}=6$), and $64.0\%$ vs.\ $61.0\%$ on \texttt{GSM8K-Hard} ($1.2763\times$, $21/45$ at $M\ge 3$). Every numerical entry in Tables~\ref{tab:main_scaled}--\ref{tab:val_cal} and \texttt{PAPER.md} is reconciled automatically against the committed JSON logs by \texttt{scripts/\allowbreak verify\_\allowbreak hodge\_\allowbreak paper\_\allowbreak numbers.py}.\par}
+
+\end{document}
