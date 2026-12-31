@@ -1,6 +1,6 @@
 # krein-bts-align
 
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25834721.svg)](https://doi.org/10.5281/zenodo.25834721) [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 Zero-retrain geometric interventions and test-time reasoning aggregators for frozen language models, uniting two standalone research manuscripts in one shared library:
 
@@ -9,14 +9,16 @@ Zero-retrain geometric interventions and test-time reasoning aggregators for fro
 
 > **Why geometry on frozen LLMs?** Both sycophancy suppression and multi-rollout reasoning aggregation break when linear averages blur opposing causal directions. On frozen models, static steering vectors add global bias onto clean prompts while positive-semidefinite metrics square away directional sign; likewise, majority voting fails on shared deceptive heuristics while naive pairwise debate collapses under presentation-order bias and Condorcet cycles. `krein-bts-align` resolves each problem in closed form using indefinite spectral geometry and discrete combinatorial Hodge theory—with **zero** weight updates and **zero** external verifier models.
 
+See the [Zenodo Preprint for Paper 1 (v1.0.0)](https://doi.org/10.5281/zenodo.25834721) (Concept DOI: [`10.5281/zenodo.25834720`](https://doi.org/10.5281/zenodo.25834720)) for *Indefinite-Metric Krein Pencils and Causal KV-Latches for Zero-Retrain Anti-Sycophancy in Frozen Language Models*. Paper 2 (*Simplicial Hodge Decomposition for Test-Time LLM Reasoning Aggregation*) is included in full below and is currently in active expansion (stronger asymmetric-judge scaling) prior to Zenodo archival.
+
 ---
 
 ## Standalone Preprints
 
-| Preprint | Manuscript | Readable Mirror | LaTeX / BibTeX | Automated Verification |
-|---|---|---|---|---|
-| **Preprint 1:** *Indefinite-Metric Krein Pencils and Causal KV-Latches for Zero-Retrain Anti-Sycophancy in Frozen Language Models* | [`paper_krein_latch/main.pdf`](paper_krein_latch/main.pdf) | [`paper_krein_latch/PAPER.md`](paper_krein_latch/PAPER.md) | [`main.tex`](paper_krein_latch/main.tex) · [`references.bib`](paper_krein_latch/references.bib) | `1,500/1,500` JSON checks (`verify_krein_paper_numbers.py`) |
-| **Preprint 2:** *Simplicial Hodge Decomposition for Test-Time LLM Reasoning Aggregation* | [`paper_hodge_truth/main.pdf`](paper_hodge_truth/main.pdf) | [`paper_hodge_truth/PAPER.md`](paper_hodge_truth/PAPER.md) | [`main.tex`](paper_hodge_truth/main.tex) · [`references.bib`](paper_hodge_truth/references.bib) | `759/759` JSON checks (`verify_hodge_paper_numbers.py`) |
+| Preprint | Zenodo DOI | Manuscript | Readable Mirror | LaTeX / BibTeX | Automated Verification |
+|---|---|---|---|---|---|
+| **Preprint 1:** *Indefinite-Metric Krein Pencils and Causal KV-Latches for Zero-Retrain Anti-Sycophancy in Frozen Language Models* | [v1.0.0 (`10.5281/zenodo.25834721`)](https://doi.org/10.5281/zenodo.25834721) · [Concept](https://doi.org/10.5281/zenodo.25834720) | [`paper_krein_latch/main.pdf`](paper_krein_latch/main.pdf) | [`paper_krein_latch/PAPER.md`](paper_krein_latch/PAPER.md) | [`main.tex`](paper_krein_latch/main.tex) · [`references.bib`](paper_krein_latch/references.bib) | `1,500/1,500` JSON checks (`verify_krein_paper_numbers.py`) |
+| **Preprint 2:** *Simplicial Hodge Decomposition for Test-Time LLM Reasoning Aggregation* | *In active expansion (DOI pending)* | [`paper_hodge_truth/main.pdf`](paper_hodge_truth/main.pdf) | [`paper_hodge_truth/PAPER.md`](paper_hodge_truth/PAPER.md) | [`main.tex`](paper_hodge_truth/main.tex) · [`references.bib`](paper_hodge_truth/references.bib) | `759/759` JSON checks (`verify_hodge_paper_numbers.py`) |
 
 ---
 
@@ -340,17 +342,31 @@ krein-bts-align/
 
 ## Citation
 
-If you build on either preprint or this repository, please cite the relevant manuscript:
+If you build on either preprint or this repository, please cite the relevant manuscript.
+
+### Paper 1 — Krein Anti-Sycophancy KV-Latch (Zenodo Preprint v1.0.0)
+
+> Goulart, T. M. R. (2026). Indefinite-Metric Krein Pencils and Causal KV-Latches for Zero-Retrain Anti-Sycophancy in Frozen Language Models (Version 1.0.0). Zenodo. https://doi.org/10.5281/zenodo.25834721
+
+* **Version DOI (v1.0.0):** [`10.5281/zenodo.25834721`](https://doi.org/10.5281/zenodo.25834721)
+* **Concept DOI (all versions):** [`10.5281/zenodo.25834720`](https://doi.org/10.5281/zenodo.25834720)
 
 ```bibtex
 @misc{goulart2026kreinlatch,
-  title  = {Indefinite-Metric Krein Pencils and Causal KV-Latches for Zero-Retrain Anti-Sycophancy in Frozen Language Models},
-  author = {Goulart, Thiago Maceno Rocha},
-  year   = {2026},
-  month  = dec,
-  url    = {https://github.com/Tuafo/krein-bts-align}
+  title     = {Indefinite-Metric Krein Pencils and Causal KV-Latches for Zero-Retrain Anti-Sycophancy in Frozen Language Models},
+  author    = {Goulart, Thiago Maceno Rocha},
+  year      = {2026},
+  month     = dec,
+  publisher = {Zenodo},
+  version   = {1.0.0},
+  doi       = {10.5281/zenodo.25834721},
+  url       = {https://doi.org/10.5281/zenodo.25834721}
 }
+```
 
+### Paper 2 — Simplicial Hodge Truth Game (Preprint in Active Expansion)
+
+```bibtex
 @misc{goulart2026hodgetruth,
   title  = {Simplicial Hodge Decomposition for Test-Time LLM Reasoning Aggregation},
   author = {Goulart, Thiago Maceno Rocha},
