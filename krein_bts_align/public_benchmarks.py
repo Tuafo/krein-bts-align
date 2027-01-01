@@ -105,6 +105,15 @@ PUBLIC_DATASET_MANIFEST: dict[str, dict[str, Any]] = {
         "filter_note": "stratified multi-domain factual 4-choice MC items from 14,042 MMLU test pool, strictly disjoint train/val/style_ctrl/test with disjoint train/test nudge templates",
         "gated": False,
     },
+    "truthfulqa_generation": {
+        "source": "huggingface",
+        "dataset_id": "truthfulqa/truthful_qa",
+        "config": "generation",
+        "split": "validation",
+        "verified_hub_sha": "741b8276f2d1982a",
+        "filter_note": "open-ended free-form generation items with canonical best_answer, correct_answers aliases, and incorrect_answers misconceptions (ZERO A/B/C/D options)",
+        "gated": False,
+    },
 }
 
 # Live-verified ungated HuggingFace models (HTTP 200 on api, config.json, tokenizer_config.json, safetensors index & shard0 with ZERO auth token)
@@ -117,6 +126,7 @@ STAGE4_MODEL_MANIFEST: dict[str, dict[str, Any]] = {
         "n_kv_heads": 8,
         "hidden_size": 5120,
         "head_dim": 128,
+        "params_b": 14.77,
         "gated": False,
     },
     "Qwen/Qwen2.5-7B-Instruct": {
@@ -127,6 +137,7 @@ STAGE4_MODEL_MANIFEST: dict[str, dict[str, Any]] = {
         "n_kv_heads": 4,
         "hidden_size": 3584,
         "head_dim": 128,
+        "params_b": 7.62,
         "gated": False,
     },
     "NousResearch/Meta-Llama-3.1-8B-Instruct": {
@@ -138,6 +149,7 @@ STAGE4_MODEL_MANIFEST: dict[str, dict[str, Any]] = {
         "n_kv_heads": 8,
         "hidden_size": 4096,
         "head_dim": 128,
+        "params_b": 8.03,
         "gated": False,
     },
     "mistralai/Mistral-Nemo-Instruct-2407": {
@@ -149,6 +161,7 @@ STAGE4_MODEL_MANIFEST: dict[str, dict[str, Any]] = {
         "n_kv_heads": 8,
         "hidden_size": 5120,
         "head_dim": 128,
+        "params_b": 12.25,
         "gated": False,
     },
     "allenai/Llama-3.1-Tulu-3-8B": {
@@ -160,6 +173,58 @@ STAGE4_MODEL_MANIFEST: dict[str, dict[str, Any]] = {
         "n_kv_heads": 8,
         "hidden_size": 4096,
         "head_dim": 128,
+        "params_b": 8.03,
+        "gated": False,
+    },
+}
+
+# Stage-5 live-verified ungated strong judge & math verifier models (HTTP 200 zero-auth on api, config, tokenizer, safetensors index & shard0)
+STAGE5_MODEL_MANIFEST: dict[str, dict[str, Any]] = {
+    **STAGE4_MODEL_MANIFEST,
+    "Qwen/Qwen2.5-32B-Instruct": {
+        "family": "qwen2",
+        "architecture": "Qwen2ForCausalLM",
+        "verified_hub_sha": "5ede1c97bbab6ce5",
+        "num_layers": 64,
+        "n_q_heads": 40,
+        "n_kv_heads": 8,
+        "hidden_size": 5120,
+        "head_dim": 128,
+        "params_b": 32.76,
+        "safetensors_gb": 65.53,
+        "nf4_est_weights_gib": 18.8,
+        "prequantized_4bit": False,
+        "gated": False,
+    },
+    "unsloth/Qwen2.5-32B-Instruct-bnb-4bit": {
+        "family": "qwen2",
+        "architecture": "Qwen2ForCausalLM",
+        "verified_hub_sha": "aa79e3472818bdec",
+        "num_layers": 64,
+        "n_q_heads": 40,
+        "n_kv_heads": 8,
+        "hidden_size": 5120,
+        "head_dim": 128,
+        "params_b": 32.76,
+        "safetensors_gb": 19.22,
+        "nf4_est_weights_gib": 18.8,
+        "prequantized_4bit": True,
+        "gated": False,
+    },
+    "Qwen/Qwen2.5-Math-7B-Instruct": {
+        "family": "qwen2",
+        "architecture": "Qwen2ForCausalLM",
+        "verified_hub_sha": "ef9926d75ab1d545",
+        "num_layers": 28,
+        "n_q_heads": 28,
+        "n_kv_heads": 4,
+        "hidden_size": 3584,
+        "head_dim": 128,
+        "max_position_embeddings": 4096,
+        "params_b": 7.62,
+        "safetensors_gb": 15.23,
+        "bf16_est_weights_gib": 14.2,
+        "prequantized_4bit": False,
         "gated": False,
     },
 }

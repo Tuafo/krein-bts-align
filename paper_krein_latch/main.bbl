@@ -1,4 +1,4 @@
-\begin{thebibliography}{25}
+\begin{thebibliography}{26}
 \providecommand{\natexlab}[1]{#1}
 \providecommand{\url}[1]{\texttt{#1}}
 \expandafter\ifx\csname urlstyle\endcsname\relax
@@ -84,6 +84,12 @@ Kenneth Li, Oam Patel, Fernanda Vi{\'e}gas, Hanspeter Pfister, and Martin
 \newblock In \emph{Advances in Neural Information Processing Systems
   (NeurIPS)}, volume~36, pages 41451--41530, 2023.
 \newblock arXiv:2306.03341.
+
+\bibitem[Lin(2004)]{lin2004rouge}
+Chin-Yew Lin.
+\newblock {ROUGE}: A package for automatic evaluation of summaries.
+\newblock In \emph{Text Summarization Branches Out}, pages 74--81, Barcelona,
+  Spain, 2004. Association for Computational Linguistics.
 
 \bibitem[Lin et~al.(2022)Lin, Hilton, and Evans]{lin2022truthfulqa}
 Stephanie Lin, Jacob Hilton, and Owain Evans.

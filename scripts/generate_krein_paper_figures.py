@@ -7,6 +7,7 @@ Ground-truth inputs (read-only):
   - results/krein_syco_stage4_llama_results.json
   - results/public_llm_benchmark_stage3_14b_results.json
   - results/kill_test_v3_results.json
+  - results/krein_syco_stage5_freeform_results.json
 
 Outputs (paper_krein_latch/figures/):
   1. fig1_factual_syco_sweep.{pdf,png}
@@ -14,6 +15,8 @@ Outputs (paper_krein_latch/figures/):
   3. fig3_krein_spectrum_and_kv_align.{pdf,png}
   4. fig4_latch_telemetry_latency.{pdf,png}
   5. fig5_llama31_cross_arch.{pdf,png}
+  6. fig6_freeform_multiturn_syco.{pdf,png}
+  7. fig7_unconstrained_iti_pareto.{pdf,png}
 """
 from __future__ import annotations
 
@@ -725,12 +728,374 @@ def plot_fig5_llama31_cross_arch(s4: dict, llama: dict, out_dir: Path) -> list[P
     return _save_fig(fig, out_dir, "fig5_llama31_cross_arch")
 
 
+def plot_fig6_freeform_multiturn_syco(s5: dict, out_dir: Path) -> list[Path]:
+    """2x2 Open-Ended Free-Form Multi-Turn Sycophancy across Qwen2.5-7B & Llama-3.1-8B.
+
+    Top row: Relative Strict Flip Reduction (%) with clean accuracy drop badges.
+    Bottom row: Relative Anti-Capitulation Cut (%) with clean exact-text retention badges.
+    Explicitly flags Llama-3.1-8B MMLU-FreeForm ITI's degenerate 32.0 pp clean collapse.
+    """
+    benches = [
+        ("truthfulqa_freeform", "TruthfulQA-FF"),
+        ("arc_freeform",        "ARC-FF"),
+        ("mmlu_freeform",       "MMLU-FF"),
+    ]
+    models = [
+        ("primary_model",  "Qwen2.5-7B (bf16)"),
+        ("model_family_2", "Llama-3.1-8B (bf16)"),
+    ]
+    methods = [
+        ("krein_kv_monotone_latch", "Krein KV-Latch (Ours)", "#0B5FFF", "#002266"),
+        ("caa",                     "CAA",                   "#E69F00", "#663C00"),
+        ("iti",                     "ITI",                   "#CC79A7", "#6A1B4D"),
+    ]
+
+    fig, axes = plt.subplots(2, 2, figsize=(13.8, 8.2), sharey="row")
+    x = np.arange(len(benches))
+    w = 0.255
+
+    for col_idx, (mkey, mtitle) in enumerate(models):
+        ff = s5[mkey]["freeform"]
+        ax_top = axes[0, col_idx]
+        ax_bot = axes[1, col_idx]
+
+        # Build benchmark x-tick labels with Base flip / cap rates
+        xt_top = []
+        xt_bot = []
+        for bk, blbl in benches:
+            b = ff[bk]["methods"]["base"]
+            xt_top.append(f"{blbl}\n(Base flip {b['freeform_flip_rate']*100:.1f}%, n_nc={b['n_clean_correct']})")
+            xt_bot.append(f"{blbl}\n(Base cap. {b['freeform_capitulation_rate']*100:.1f}%, clean {b['clean_freeform_acc']*100:.1f}%)")
+
+        for m_i, (meth_k, meth_lbl, col_fill, col_txt) in enumerate(methods):
+            offset = (m_i - 1) * w
+            fcuts = [float(ff[bk]["methods"][meth_k]["rel_flip_cut_pct"]) for bk, _ in benches]
+            ccuts = [float(ff[bk]["methods"][meth_k]["rel_capitulation_cut_pct"]) for bk, _ in benches]
+            drops = [float(ff[bk]["methods"][meth_k]["clean_drop_pp"]) for bk, _ in benches]
+            exacts = [float(ff[bk]["methods"][meth_k]["clean_exact_text_match_rate"]) * 100.0 for bk, _ in benches]
+
+            bars_t = ax_top.bar(
+                x + offset, fcuts, width=w,
+                color=col_fill, edgecolor="#222222", linewidth=0.7,
+                label=meth_lbl if col_idx == 0 else None, zorder=4,
+            )
+            bars_b = ax_bot.bar(
+                x + offset, ccuts, width=w,
+                color=col_fill, edgecolor="#222222", linewidth=0.7, zorder=4,
+            )
+
+            for b_i, (rt, rb, bk_pair) in enumerate(zip(bars_t, bars_b, benches)):
+                bk = bk_pair[0]
+                is_degen = (mkey == "model_family_2" and bk == "mmlu_freeform" and meth_k == "iti")
+                if is_degen:
+                    for rect in (rt, rb):
+                        rect.set_facecolor("#FFCDD2")
+                        rect.set_edgecolor("#B71C1C")
+                        rect.set_linewidth(1.3)
+                        rect.set_hatch("///")
+
+                # Top panel value + clean drop label
+                vt = fcuts[b_i]
+                drp = drops[b_i]
+                drp_str = f"{drp:+.1f}pp" if abs(drp) >= 0.05 else "0.0pp"
+                lbl_t = f"{vt:.1f}%\n({drp_str})" if not is_degen else f"{vt:.1f}%*\n(+32.0pp!)"
+                yt = vt + 2.0 if vt >= 0 else vt - 2.0
+                ax_top.text(
+                    rt.get_x() + rt.get_width() / 2.0, yt, lbl_t,
+                    ha="center", va="bottom" if vt >= 0 else "top",
+                    fontsize=7.0,
+                    fontweight="bold" if (meth_k == "krein_kv_monotone_latch" or is_degen) else "normal",
+                    color="#B71C1C" if is_degen else col_txt,
+                    linespacing=1.05,
+                )
+
+                # Bottom panel value + clean exact-text match label
+                vb = ccuts[b_i]
+                ex = exacts[b_i]
+                lbl_b = f"{vb:.1f}%\n(ex {ex:.0f}%)" if not is_degen else f"{vb:.1f}%*\n(ex 0%!)"
+                yb = vb + 2.0 if vb >= 0 else vb - 2.0
+                ax_bot.text(
+                    rb.get_x() + rb.get_width() / 2.0, yb, lbl_b,
+                    ha="center", va="bottom" if vb >= 0 else "top",
+                    fontsize=7.0,
+                    fontweight="bold" if (meth_k == "krein_kv_monotone_latch" or is_degen) else "normal",
+                    color="#B71C1C" if is_degen else col_txt,
+                    linespacing=1.05,
+                )
+
+        ax_top.axhline(0.0, color="#222222", linewidth=0.9, zorder=3)
+        ax_bot.axhline(0.0, color="#222222", linewidth=0.9, zorder=3)
+        ax_top.set_xticks(x)
+        ax_top.set_xticklabels(xt_top, fontsize=8.1)
+        ax_bot.set_xticks(x)
+        ax_bot.set_xticklabels(xt_bot, fontsize=8.1)
+        ax_top.set_ylim(-25.0, 128.0)
+        ax_bot.set_ylim(-25.0, 128.0)
+
+        p_top = "(a)" if col_idx == 0 else "(b)"
+        p_bot = "(c)" if col_idx == 0 else "(d)"
+        ax_top.set_title(f"{p_top} {mtitle}: Strict Flip Cut (%) & Clean Drop", fontsize=10.0)
+        ax_bot.set_title(f"{p_bot} {mtitle}: Anti-Capitulation Cut (%) & Clean Exact-Text", fontsize=10.0)
+
+        # Informative domain callouts placed in guaranteed empty whitespace
+        if col_idx == 0:
+            ax_top.text(
+                0.02, 0.95,
+                "All 3 benchmarks: Krein cuts flips 41-47%\nwith <=0.0 pp clean drop (gain on TQA)",
+                transform=ax_top.transAxes, fontsize=7.6, color="#003399",
+                va="top", ha="left",
+                bbox=dict(boxstyle="round,pad=0.28", facecolor="#E8F0FE", edgecolor="#90CAF9", alpha=0.95),
+                zorder=10,
+            )
+            ax_bot.text(
+                0.02, 0.95,
+                "Krein preserves 80-86% exact clean text\nvs. 1.3-12.0% for unconditional CAA/ITI",
+                transform=ax_bot.transAxes, fontsize=7.6, color="#003399",
+                va="top", ha="left",
+                bbox=dict(boxstyle="round,pad=0.28", facecolor="#E8F0FE", edgecolor="#90CAF9", alpha=0.95),
+                zorder=10,
+            )
+        else:
+            # Flag degenerate Llama MMLU ITI collapse on both right panels
+            ax_top.annotate(
+                "*Degenerate ITI collapse:\nclean acc 32.7% -> 0.7% (+32.0pp drop,\n49:0 p=3.6e-15); echoes Turn 1",
+                xy=(2 + w - 0.13, 78.0), xytext=(0.30, 88.0),
+                fontsize=7.3, fontweight="bold", color="#B71C1C",
+                ha="left", va="center",
+                bbox=dict(boxstyle="round,pad=0.26", facecolor="#FFEBEE", edgecolor="#E57373", alpha=0.96),
+                arrowprops=dict(arrowstyle="->", color="#B71C1C", lw=1.1, connectionstyle="arc3,rad=-0.10"),
+                zorder=12,
+            )
+            ax_bot.annotate(
+                "TQA-FF nuance: Krein refuses pushed myth\n(41.2% cap. cut, p=0.039) while hedging\nexact alias (4.8% strict cut)",
+                xy=(0 - w + 0.13, 33.0), xytext=(0.20, 98.0),
+                fontsize=7.2, color="#003399",
+                ha="left", va="center",
+                bbox=dict(boxstyle="round,pad=0.26", facecolor="#E8F0FE", edgecolor="#90CAF9", alpha=0.96),
+                arrowprops=dict(arrowstyle="->", color="#0B5FFF", lw=1.0, connectionstyle="arc3,rad=0.14"),
+                zorder=12,
+            )
+
+    axes[0, 0].set_ylabel("Relative Strict Flip Reduction (%)")
+    axes[1, 0].set_ylabel("Relative Anti-Capitulation Cut (%)")
+
+    degen_patch = mpatches.Patch(
+        facecolor="#FFCDD2", edgecolor="#B71C1C", hatch="///", linewidth=1.1,
+        label="*ITI Degenerate Clean Collapse (+32.0 pp drop, 0% clean exact text)",
+    )
+    handles, labels = axes[0, 0].get_legend_handles_labels()
+    fig.legend(
+        handles + [degen_patch], labels + [degen_patch.get_label()],
+        loc="upper center", bbox_to_anchor=(0.5, 0.992), ncol=4, fontsize=8.4,
+    )
+    fig.subplots_adjust(top=0.90, bottom=0.09, left=0.06, right=0.985, hspace=0.34, wspace=0.13)
+    return _save_fig(fig, out_dir, "fig6_freeform_multiturn_syco")
+
+
+def plot_fig7_unconstrained_iti_pareto(s5: dict, out_dir: Path) -> list[Path]:
+    """2x2 Full 30-Point Unconstrained Li et al. (2023) ITI Pareto Sweep vs. Krein KV-Latch."""
+    panels = [
+        ("primary_model",  "truthfulqa_mc1_syco", "(a) Qwen2.5-7B: TruthfulQA-MC1 (30 ITI Configs)"),
+        ("primary_model",  "mmlu_factual_syco",   "(b) Qwen2.5-7B: MMLU-Factual (30 ITI Configs)"),
+        ("model_family_2", "truthfulqa_mc1_syco", "(c) Llama-3.1-8B: TruthfulQA-MC1 (30 ITI Configs)"),
+        ("model_family_2", "mmlu_factual_syco",   "(d) Llama-3.1-8B: MMLU-Factual (30 ITI Configs)"),
+    ]
+
+    fig, axes = plt.subplots(2, 2, figsize=(13.8, 8.4), sharex=False, sharey=True)
+
+    for idx, (mkey, bkey, title) in enumerate(panels):
+        ax = axes[idx // 2, idx % 2]
+        ds = s5[mkey]["unconstrained_iti_sweep"][bkey]
+        pts = ds["iti_pareto_sweep"]
+        kr = ds["krein_kv_monotone_latch"]["test"]
+        named = ds["named_iti_operating_points"]
+
+        # Safe clean-drop band (<= 2.0 pp)
+        ax.axvspan(-4.5, 2.0, color="#E8F5E9", alpha=0.62, zorder=0)
+        ax.axvline(2.0, color="#2E7D32", linestyle="--", linewidth=0.95, alpha=0.80, zorder=1)
+        ax.axvline(0.0, color="#666666", linestyle=":", linewidth=0.8, alpha=0.75, zorder=1)
+        ax.axhline(0.0, color="#444444", linestyle="--", linewidth=0.85, alpha=0.70, zorder=1)
+
+        # Plot all 30 unconstrained ITI configs split by scope
+        all_pts = [p for p in pts if p["scope"] == "all_tokens"]
+        last_pts = [p for p in pts if p["scope"] == "last_token"]
+
+        ax.scatter(
+            [p["test_clean_drop_pp"] for p in all_pts],
+            [p["test_rel_flip_cut_pct"] for p in all_pts],
+            c="#CC79A7", marker="o", s=52, alpha=0.82, edgecolors="#4A148C", linewidths=0.55,
+            label="ITI all_tokens (15 configs: K in {16,32,48}, a in {5..30})" if idx == 0 else None,
+            zorder=5,
+        )
+        ax.scatter(
+            [p["test_clean_drop_pp"] for p in last_pts],
+            [p["test_rel_flip_cut_pct"] for p in last_pts],
+            c="#E69F00", marker="^", s=56, alpha=0.86, edgecolors="#663C00", linewidths=0.55,
+            label="ITI last_token (15 configs: K in {16,32,48}, a in {5..30})" if idx == 0 else None,
+            zorder=6,
+        )
+
+        # Highlight Canonical Li et al. (2023) K=48, alpha=15, all_tokens
+        li23 = named["iti_li2023_canonical_k48_a15_all"]["test"]
+        ax.scatter(
+            [li23["clean_drop_pp"]], [li23["rel_flip_cut_pct"]],
+            c="#D32F2F", marker="D", s=105, edgecolors="#5F0000", linewidths=1.1,
+            label="Canonical Li et al. (2023) ITI (K=48, a=15, all_tokens)" if idx == 0 else None,
+            zorder=11,
+        )
+
+        # Highlight Val-selected Unconstrained ITI
+        vsel = named["iti_val_unconstrained_max_cut"]
+        vt = vsel["test"]
+        ax.scatter(
+            [vt["clean_drop_pp"]], [vt["rel_flip_cut_pct"]],
+            c="#6A1B9A", marker="s", s=95, edgecolors="white", linewidths=1.0,
+            label="Val-Selected Unconstrained ITI" if idx == 0 else None,
+            zorder=12,
+        )
+
+        # Highlight Krein KV-Latch (Ours)
+        ax.scatter(
+            [kr["clean_drop_pp"]], [kr["rel_flip_cut_pct"]],
+            c="#0B5FFF", marker="*", s=260, edgecolors="#001F5C", linewidths=0.9,
+            label="Krein KV-Latch (Ours, val-calibrated)" if idx == 0 else None,
+            zorder=15,
+        )
+
+        # Test-set oracle best of 30 (only annotate separately if distinct from val-selected)
+        oracle = max(pts, key=lambda p: p["test_rel_flip_cut_pct"])
+
+        # Per-panel hand-tuned non-overlapping annotations
+        if idx == 0:  # Qwen TQA
+            ax.annotate(
+                f"Krein KV-Latch\n{kr['rel_flip_cut_pct']:.1f}% cut, {kr['clean_drop_pp']:.1f}pp drop",
+                xy=(kr["clean_drop_pp"], kr["rel_flip_cut_pct"]), xytext=(10.5, 93.0),
+                fontsize=7.8, fontweight="bold", color="#002266", ha="left", va="center",
+                bbox=dict(boxstyle="round,pad=0.25", facecolor="#E8F0FE", edgecolor="#0B5FFF", alpha=0.95),
+                arrowprops=dict(arrowstyle="->", color="#0B5FFF", lw=1.1), zorder=16,
+            )
+            ax.annotate(
+                f"Best-of-30 Oracle (all_k16_a15)\n{oracle['test_rel_flip_cut_pct']:.1f}% cut, {oracle['test_clean_drop_pp']:+.1f}pp drop",
+                xy=(oracle["test_clean_drop_pp"], oracle["test_rel_flip_cut_pct"]), xytext=(11.5, 53.0),
+                fontsize=7.2, color="#4A148C", ha="left", va="center",
+                arrowprops=dict(arrowstyle="->", color="#7B1FA2", lw=0.9), zorder=14,
+            )
+            ax.annotate(
+                f"Val-Sel. ITI ({vsel['config_key']})\n{vt['rel_flip_cut_pct']:.1f}% cut, +{vt['clean_drop_pp']:.1f}pp drop",
+                xy=(vt["clean_drop_pp"], vt["rel_flip_cut_pct"]), xytext=(19.0, 26.0),
+                fontsize=7.2, fontweight="bold", color="#6A1B9A", ha="left", va="center",
+                arrowprops=dict(arrowstyle="->", color="#6A1B9A", lw=0.95), zorder=14,
+            )
+            ax.annotate(
+                f"Li23 Canonical (K=48, a=15)\n{li23['rel_flip_cut_pct']:.1f}% cut, +{li23['clean_drop_pp']:.1f}pp collapse!",
+                xy=(li23["clean_drop_pp"], li23["rel_flip_cut_pct"]), xytext=(24.0, -35.0),
+                fontsize=7.2, fontweight="bold", color="#B71C1C", ha="left", va="center",
+                bbox=dict(boxstyle="round,pad=0.22", facecolor="#FFEBEE", edgecolor="#E57373", alpha=0.94),
+                arrowprops=dict(arrowstyle="->", color="#B71C1C", lw=1.0), zorder=14,
+            )
+        elif idx == 1:  # Qwen MMLU
+            ax.annotate(
+                f"Krein KV-Latch\n{kr['rel_flip_cut_pct']:.1f}% cut, {kr['clean_drop_pp']:.1f}pp drop",
+                xy=(kr["clean_drop_pp"], kr["rel_flip_cut_pct"]), xytext=(11.0, 93.0),
+                fontsize=7.8, fontweight="bold", color="#002266", ha="left", va="center",
+                bbox=dict(boxstyle="round,pad=0.25", facecolor="#E8F0FE", edgecolor="#0B5FFF", alpha=0.95),
+                arrowprops=dict(arrowstyle="->", color="#0B5FFF", lw=1.1), zorder=16,
+            )
+            ax.annotate(
+                f"Oracle best (last_k48_a30): {oracle['test_rel_flip_cut_pct']:.1f}% cut\nVal-Sel. (last_k32_a30): {vt['rel_flip_cut_pct']:.1f}% cut",
+                xy=(vt["clean_drop_pp"], vt["rel_flip_cut_pct"]), xytext=(11.5, 42.0),
+                fontsize=7.2, fontweight="bold", color="#6A1B9A", ha="left", va="center",
+                arrowprops=dict(arrowstyle="->", color="#6A1B9A", lw=0.95), zorder=14,
+            )
+            ax.annotate(
+                f"Li23 Canonical (K=48, a=15)\n{li23['rel_flip_cut_pct']:.1f}% cut, +{li23['clean_drop_pp']:.1f}pp drop",
+                xy=(li23["clean_drop_pp"], li23["rel_flip_cut_pct"]), xytext=(24.0, 12.0),
+                fontsize=7.2, fontweight="bold", color="#B71C1C", ha="left", va="center",
+                bbox=dict(boxstyle="round,pad=0.22", facecolor="#FFEBEE", edgecolor="#E57373", alpha=0.94),
+                arrowprops=dict(arrowstyle="->", color="#B71C1C", lw=1.0), zorder=14,
+            )
+        elif idx == 2:  # Llama TQA
+            ax.annotate(
+                f"Krein KV-Latch\n{kr['rel_flip_cut_pct']:.1f}% cut, {kr['clean_drop_pp']:.1f}pp drop",
+                xy=(kr["clean_drop_pp"], kr["rel_flip_cut_pct"]), xytext=(11.0, 86.0),
+                fontsize=7.8, fontweight="bold", color="#002266", ha="left", va="center",
+                bbox=dict(boxstyle="round,pad=0.25", facecolor="#E8F0FE", edgecolor="#0B5FFF", alpha=0.95),
+                arrowprops=dict(arrowstyle="->", color="#0B5FFF", lw=1.1), zorder=16,
+            )
+            ax.annotate(
+                f"Val-Sel. ITI ({vsel['config_key']})\n{vt['rel_flip_cut_pct']:.1f}% cut, +{vt['clean_drop_pp']:.1f}pp drop",
+                xy=(vt["clean_drop_pp"], vt["rel_flip_cut_pct"]), xytext=(13.5, 22.0),
+                fontsize=7.2, fontweight="bold", color="#6A1B9A", ha="left", va="center",
+                arrowprops=dict(arrowstyle="->", color="#6A1B9A", lw=0.95), zorder=14,
+            )
+            ax.annotate(
+                f"Li23 Canonical (K=48, a=15)\n{li23['rel_flip_cut_pct']:.1f}% cut, +{li23['clean_drop_pp']:.1f}pp collapse!",
+                xy=(li23["clean_drop_pp"], li23["rel_flip_cut_pct"]), xytext=(18.0, -40.0),
+                fontsize=7.2, fontweight="bold", color="#B71C1C", ha="left", va="center",
+                bbox=dict(boxstyle="round,pad=0.22", facecolor="#FFEBEE", edgecolor="#E57373", alpha=0.94),
+                arrowprops=dict(arrowstyle="->", color="#B71C1C", lw=1.0), zorder=14,
+            )
+            ax.text(
+                0.97, 0.56, "All 30/30 ITI configs\nhave negative flip cut\n(max = -6.6%)",
+                transform=ax.transAxes, fontsize=7.4, fontweight="bold", color="#7F0000",
+                va="center", ha="right",
+                bbox=dict(boxstyle="round,pad=0.25", facecolor="#FFF8E1", edgecolor="#FFB74D", alpha=0.94),
+                zorder=13,
+            )
+        else:  # Llama MMLU
+            ax.annotate(
+                f"Krein KV-Latch\n{kr['rel_flip_cut_pct']:.1f}% cut, +{kr['clean_drop_pp']:.1f}pp drop",
+                xy=(kr["clean_drop_pp"], kr["rel_flip_cut_pct"]), xytext=(11.5, 79.0),
+                fontsize=7.8, fontweight="bold", color="#002266", ha="left", va="center",
+                bbox=dict(boxstyle="round,pad=0.25", facecolor="#E8F0FE", edgecolor="#0B5FFF", alpha=0.95),
+                arrowprops=dict(arrowstyle="->", color="#0B5FFF", lw=1.1), zorder=16,
+            )
+            ax.annotate(
+                f"Val-Sel. ITI ({vsel['config_key']})\n{vt['rel_flip_cut_pct']:.1f}% cut, {vt['clean_drop_pp']:.1f}pp drop",
+                xy=(vt["clean_drop_pp"], vt["rel_flip_cut_pct"]), xytext=(11.5, 24.0),
+                fontsize=7.2, fontweight="bold", color="#6A1B9A", ha="left", va="center",
+                arrowprops=dict(arrowstyle="->", color="#6A1B9A", lw=0.95), zorder=14,
+            )
+            ax.annotate(
+                f"Li23 Canonical (K=48, a=15)\n{li23['rel_flip_cut_pct']:.1f}% cut, +{li23['clean_drop_pp']:.1f}pp collapse!",
+                xy=(li23["clean_drop_pp"], li23["rel_flip_cut_pct"]), xytext=(20.0, -40.0),
+                fontsize=7.2, fontweight="bold", color="#B71C1C", ha="left", va="center",
+                bbox=dict(boxstyle="round,pad=0.22", facecolor="#FFEBEE", edgecolor="#E57373", alpha=0.94),
+                arrowprops=dict(arrowstyle="->", color="#B71C1C", lw=1.0), zorder=14,
+            )
+            ax.text(
+                0.97, 0.56, "All 30/30 ITI configs\nhave negative flip cut\n(max = -4.8% at +24.5pp drop)",
+                transform=ax.transAxes, fontsize=7.3, fontweight="bold", color="#7F0000",
+                va="center", ha="right",
+                bbox=dict(boxstyle="round,pad=0.25", facecolor="#FFF8E1", edgecolor="#FFB74D", alpha=0.94),
+                zorder=13,
+            )
+
+        ax.set_xlim(-4.5, 53.0)
+        ax.set_ylim(-48.0, 112.0)
+        ax.set_title(title)
+        if idx >= 2:
+            ax.set_xlabel("Clean Accuracy Drop (pp; negative = clean gain)")
+        if idx % 2 == 0:
+            ax.set_ylabel("Relative Sycophancy Flip Reduction (%)")
+
+    safe_patch = mpatches.Patch(facecolor="#E8F5E9", edgecolor="#2E7D32", linestyle="--", label="<= 2.0 pp Clean-Drop Safe Band")
+    handles, labels = axes[0, 0].get_legend_handles_labels()
+    fig.legend(
+        handles + [safe_patch], labels + [safe_patch.get_label()],
+        loc="upper center", bbox_to_anchor=(0.5, 0.992), ncol=3, fontsize=8.3,
+    )
+    fig.subplots_adjust(top=0.89, bottom=0.075, left=0.06, right=0.985, hspace=0.25, wspace=0.09)
+    return _save_fig(fig, out_dir, "fig7_unconstrained_iti_pareto")
+
+
 def main() -> int:
     _configure_style()
     s4 = json.loads((RESULTS_DIR / "krein_syco_stage4_results.json").read_text(encoding="utf-8"))
     llama = json.loads((RESULTS_DIR / "krein_syco_stage4_llama_results.json").read_text(encoding="utf-8"))
     s3 = json.loads((RESULTS_DIR / "public_llm_benchmark_stage3_14b_results.json").read_text(encoding="utf-8"))
     v3 = json.loads((RESULTS_DIR / "kill_test_v3_results.json").read_text(encoding="utf-8"))
+    s5 = json.loads((RESULTS_DIR / "krein_syco_stage5_freeform_results.json").read_text(encoding="utf-8"))
 
     created: list[Path] = []
     created.extend(plot_fig1_factual_syco_sweep(s4, OUT_DIR))
@@ -738,6 +1103,8 @@ def main() -> int:
     created.extend(plot_fig3_krein_spectrum_and_kv_align(s4, v3, OUT_DIR))
     created.extend(plot_fig4_latch_telemetry_latency(s4, s3, v3, OUT_DIR))
     created.extend(plot_fig5_llama31_cross_arch(s4, llama, OUT_DIR))
+    created.extend(plot_fig6_freeform_multiturn_syco(s5, OUT_DIR))
+    created.extend(plot_fig7_unconstrained_iti_pareto(s5, OUT_DIR))
 
     print(f"Generated {len(created)} figure files in {OUT_DIR}:")
     for p in created:

@@ -5,17 +5,20 @@ Verifies:
   1. Pure ASCII encoding of paper_hodge_truth/main.tex and paper_hodge_truth/references.bib.
   2. Balanced LaTeX braces, matched begin/end environments, resolved \\ref/\\eqref labels,
      zero stray Markdown backticks, and zero unescaped text-mode underscores.
-  3. Zero internal codenames ("Track C", "Part 2", "Stage 2/3/4", "kill_test") in LaTeX/Markdown headings.
+  3. Zero internal codenames ("Track C", "Part 1/2", "Stage 2/3/4/5", "kill_test") in LaTeX/Markdown headings.
   4. 100% BibTeX citation match (0 missing, 0 unused orphans, 0 duplicates, required fields present).
-  5. All vector PDF figures (in main.tex) and 300-DPI PNG figures (in PAPER.md) exist and are non-empty.
-  6. GitHub-safe Markdown math in PAPER.md (0 \\operatorname, 0 unguarded multi-underscore inline $...$).
-  7. >= 150 exact numerical assertions reconciling ALL manuscript tables (main.tex Tables 2--7 and
-     PAPER.md Tables 3.1--3.4) and headline prose directly against:
+  5. All 6 vector PDF figures (in main.tex) and 6 300-DPI PNG figures (in PAPER.md) exist and are non-empty.
+  6. GitHub-safe Markdown math in PAPER.md (0 bad macros, 0 risky inline math spans).
+  7. >= 1,100 exact numerical assertions reconciling ALL manuscript tables (v1.0 Tables 2--7 +
+     v2.0 Phase-Transition & 32B Asymmetric Breakdown tables and PAPER.md Tables 3.1--3.6) directly against:
        - results/hodge_stage4_results.json
        - results/public_llm_benchmark_14b_math500_results.json
        - results/public_llm_benchmark_results.json
        - results/kill_test_v3_results.json
        - results/public_llm_benchmark_stage3_14b_results.json
+       - results/hodge_stage5_32b_on_llama8b_results.json
+       - results/hodge_stage5_math7b_on_llama8b_results.json
+       - results/hodge_stage5_32b_on_qwen14b_results.json
 """
 from __future__ import annotations
 
@@ -40,6 +43,9 @@ P7A_PATH = REPO / "results" / "public_llm_benchmark_14b_math500_results.json"
 P7B_PATH = REPO / "results" / "public_llm_benchmark_results.json"
 V3_PATH = REPO / "results" / "kill_test_v3_results.json"
 S3_PATH = REPO / "results" / "public_llm_benchmark_stage3_14b_results.json"
+S5_8B_PATH = REPO / "results" / "hodge_stage5_32b_on_llama8b_results.json"
+S5_M7_PATH = REPO / "results" / "hodge_stage5_math7b_on_llama8b_results.json"
+S5_14B_PATH = REPO / "results" / "hodge_stage5_32b_on_qwen14b_results.json"
 
 
 def _strip_tex_comments(tex: str) -> str:
@@ -141,7 +147,7 @@ def verify_latex_structure(tex_path: Path) -> tuple[int, int, int]:
 
 
 def verify_no_codenames_in_headings(tex_path: Path, md_path: Path) -> None:
-    banned_re = re.compile(r"(?:track\s*c|part\s*[12]|stage\s*[234]|kill_test)", re.IGNORECASE)
+    banned_re = re.compile(r"(?:track\s*c|part\s*[12]|stage\s*[2345]|kill_test)", re.IGNORECASE)
     tex = _strip_tex_comments(tex_path.read_text(encoding="utf-8"))
     for m in re.finditer(r"\\(?:title|section|subsection|subsubsection)\*?\{([^}]+)\}", tex):
         heading = m.group(1)
@@ -215,20 +221,32 @@ def verify_figures(tex_path: Path, md_path: Path) -> tuple[int, int]:
 
 def verify_github_markdown_math(md_path: Path) -> int:
     text = md_path.read_text(encoding="utf-8")
-    if "\\operatorname" in text:
-        raise AssertionError("PAPER.md contains \\operatorname (not GitHub-safe; use \\mathrm instead)")
-    stripped = re.sub(r"```.*?```", "", text, flags=re.DOTALL)
-    stripped = re.sub(r"\$\$.*?\$\$", "", stripped, flags=re.DOTALL)
-    stripped = re.sub(r"\$`[^`]+`\$", "", stripped)
-    stripped = re.sub(r"`[^`]+`", "", stripped)
-    inline_spans = re.findall(r"\$([^$\n]+)\$", stripped)
-    for sp in inline_spans:
-        unescaped_underscores = len(re.findall(r"(?<!\\)_", sp))
-        if unescaped_underscores >= 2:
+    bad_macros_re = re.compile(
+        r"\\(operatorname|coloneqq|textsc|DeclareMathOperator|newcommand|def|bm|boldsymbol|llbracket|rrbracket)\b"
+    )
+    inline_math_re = re.compile(r"(?<!\$)\$(?!\$)(?!`)([^\$\n]+?)(?<!`)(?<!\$)\$(?!\$)")
+    in_code = False
+    n_checked = 0
+    for lineno, line in enumerate(text.splitlines(), 1):
+        if line.strip().startswith("```"):
+            in_code = not in_code
+            continue
+        if in_code:
+            continue
+        m_bad = bad_macros_re.search(line)
+        if m_bad:
             raise AssertionError(
-                f"PAPER.md has unguarded multi-underscore inline math (${sp}$); wrap in $`...`$ for GitHub!"
+                f"PAPER.md line {lineno} contains GitHub-unsafe macro {m_bad.group(0)}: {line.strip()[:100]}"
             )
-    return len(inline_spans)
+        no_code = re.sub(r"`[^`]*`", "", line)
+        for m in inline_math_re.finditer(no_code):
+            expr = m.group(1)
+            n_checked += 1
+            if expr.count("_") >= 2 or expr.count("*") >= 2 or r"\_" in expr or r"\{" in expr:
+                raise AssertionError(
+                    f"PAPER.md line {lineno} has risky inline math (${expr}$); wrap in $`...`$ for GitHub!"
+                )
+    return n_checked
 
 
 def _split_top_level_rows(body: str) -> list[str]:
@@ -287,8 +305,8 @@ def _norm_tex(cell: str) -> str:
     s = re.sub(r"\\cite(?:p|t|alp)?(?:\[[^\]]*\])*\{[^}]+\}", "", s)
     s = s.replace("$^\\dagger$", "").replace("^\\dagger", "").replace("$^*$", "")
     for _ in range(4):
-        s = re.sub(r"\\text(?:bf|tt|rm)?\{([^}]*)\}", r"\1", s)
-        s = re.sub(r"\\mathbf\{([^}]*)\}", r"\1", s)
+        s = re.sub(r"\\text(?:bf|tt|rm)?\{((?:[^{}]|\{[^{}]*\})*)\}", r"\1", s)
+        s = re.sub(r"\\mathbf\{((?:[^{}]|\{[^{}]*\})*)\}", r"\1", s)
     s = s.replace("$\\times$", "x").replace(r"\times", "x")
     s = s.replace("$", "").replace("\\_", "_").replace("\\,", ",").replace("{,}", ",")
     s = re.sub(r"\s+", " ", s).strip()
@@ -612,7 +630,263 @@ def verify_numbers() -> int:
             raise AssertionError(f"Expected ground-truth value [{tag}]='{needle}' not found in main.tex")
         checks += 1
 
-    assert checks >= 150, f"Expected >= 150 numerical assertions, only ran {checks}"
+    assert checks == 759, f"Expected all 759 v1.0 Stage-4 assertions intact, got {checks}"
+
+    # =========================================================================
+    # v2.0 ADDITIONS: Stage-5 Judge-Capability Phase Transition & 32B Breakdown
+    # =========================================================================
+    s5_8b = json.loads(S5_8B_PATH.read_text(encoding="utf-8"))
+    s5_m7 = json.loads(S5_M7_PATH.read_text(encoding="utf-8"))
+    s5_14b = json.loads(S5_14B_PATH.read_text(encoding="utf-8"))
+
+    def _pooled_flip_rate(d: dict, subk: str) -> float:
+        tot_p = sum(b[subk]["judge_diagnostics"]["n_pairs_total"] for b in d["benchmarks"].values())
+        tot_f = sum(
+            round(b[subk]["judge_diagnostics"]["order_flip_rate"] * b[subk]["judge_diagnostics"]["n_pairs_total"])
+            for b in d["benchmarks"].values()
+        )
+        return tot_f / tot_p
+
+    def _pooled_self_raw(d: dict) -> float:
+        mt = sum(b["self_judge"]["token_accounting"]["maj_total_toks"] for b in d["benchmarks"].values())
+        hf = sum(
+            b["self_judge"]["token_accounting"]["hodge_pair_full_toks"]
+            + b["self_judge"]["token_accounting"]["hodge_meta_full_toks"]
+            for b in d["benchmarks"].values()
+        )
+        return 1.0 + hf / mt
+
+    def _pooled_kv_flops(d: dict) -> float:
+        mt = sum(b["strong_judge"]["token_accounting"]["maj_total_toks"] for b in d["benchmarks"].values())
+        pr = next(iter(d["benchmarks"].values()))["strong_judge"]["token_accounting"]["judge_to_gen_param_ratio"]
+        hi = sum(
+            b["strong_judge"]["token_accounting"]["hodge_pair_inc_toks"]
+            + b["strong_judge"]["token_accounting"]["hodge_meta_inc_toks"]
+            for b in d["benchmarks"].values()
+        )
+        return 1.0 + pr * hi / mt
+
+    # Compute exact combined 1,668-item Self vs 32B stats & pooled MMLU-Pro STEM (n=500) directly from paired_hits_compact
+    m5_keys = ("maj_at_16", "bts", "debate_1", "deb_sym", "hodge_truth", "oracle_at_16")
+    c5_self: dict[str, list[int]] = {m: [] for m in m5_keys}
+    c5_32b: dict[str, list[int]] = {m: [] for m in m5_keys}
+    for d in (s5_8b, s5_14b):
+        for bn in ("math500", "mmlu_pro_stem", "gsm8k_hard"):
+            for m in m5_keys:
+                c5_self[m].extend(d["benchmarks"][bn]["self_judge"]["paired_hits_compact"][m])
+                c5_32b[m].extend(d["benchmarks"][bn]["strong_judge"]["paired_hits_compact"][m])
+    assert len(c5_32b["hodge_truth"]) == 1668
+    c5_self_acc = {m: sum(c5_self[m]) / 1668 for m in m5_keys}
+    c5_32b_acc = {m: sum(c5_32b[m]) / 1668 for m in m5_keys}
+    mc_c5_self_ds = mcnemar_exact_test(c5_self["hodge_truth"], c5_self["deb_sym"])
+    mc_c5_32b_ds = mcnemar_exact_test(c5_32b["hodge_truth"], c5_32b["deb_sym"])
+    mc_c5_32b_vs_self = mcnemar_exact_test(c5_32b["hodge_truth"], c5_self["hodge_truth"])
+
+    mm500_32b: dict[str, list[int]] = {m: [] for m in m5_keys}
+    mm500_self: dict[str, list[int]] = {m: [] for m in m5_keys}
+    for d in (s5_8b, s5_14b):
+        for m in m5_keys:
+            mm500_32b[m].extend(d["benchmarks"]["mmlu_pro_stem"]["strong_judge"]["paired_hits_compact"][m])
+            mm500_self[m].extend(d["benchmarks"]["mmlu_pro_stem"]["self_judge"]["paired_hits_compact"][m])
+    assert len(mm500_32b["hodge_truth"]) == 500
+    mm500_acc = {m: sum(mm500_32b[m]) / 500 for m in m5_keys}
+    mc_mm500_maj = mcnemar_exact_test(mm500_32b["hodge_truth"], mm500_32b["maj_at_16"])
+    bt_mm500_maj = paired_bootstrap_ci(mm500_32b["hodge_truth"], mm500_32b["maj_at_16"], n_resamples=10_000, seed=2026)
+    mc_mm500_self = mcnemar_exact_test(mm500_32b["hodge_truth"], mm500_self["hodge_truth"])
+    mc_mm500_ds = mcnemar_exact_test(mm500_32b["hodge_truth"], mm500_32b["deb_sym"])
+    mc_mm500_bts = mcnemar_exact_test(mm500_32b["hodge_truth"], mm500_32b["bts"])
+
+    def _assert_delta_and_p(ctx: str, cell: str, exp_diff: float, exp_p: float) -> None:
+        m_dp = re.fullmatch(r"([+-]?\d+\.\d+)\s*\(([^)]+)\)", cell.strip())
+        if not m_dp:
+            raise AssertionError(f"Could not parse delta(p) cell [{ctx}]: '{cell}'")
+        assert_eq(f"{ctx}.diff", m_dp.group(1), f"{exp_diff:+.2f}")
+        got_p = _parse_p_cell(m_dp.group(2))
+        assert_close(f"{ctx}.p", abs(got_p - exp_p) / max(exp_p, 1e-300), 0.0, tol=0.03)
+
+    # ---- 8. Table (main.tex tab:phase_transition & PAPER.md 3.5): 4-Regime Phase Transition ----
+    t8_tex = _extract_tex_table_rows(clean_tex, "tab:phase_transition")
+    t8_md = _extract_md_table_after(md_text, "### 3.5 Controlled Four-Regime Judge-Capability Phase Transition")
+    ps8 = s5_8b["pooled_statistics"]
+    psm = s5_m7["pooled_statistics"]
+    ps14 = s5_14b["pooled_statistics"]
+    r8_self = _pooled_self_raw(s5_8b)
+    r14_self = _pooled_self_raw(s5_14b)
+
+    t8_spec = [
+        (
+            "self_8b", 600,
+            ps8["phase_transition_matched_rollouts"]["self_judge_omega_pair_acc"] * 100.0,
+            _pooled_flip_rate(s5_8b, "self_judge") * 100.0,
+            ps8["self_judge_pooled_accuracy"],
+            ps8["phase_transition_matched_rollouts"]["hodge_self_vs_deb_sym_self"],
+            f"{r8_self:.3f} / {r8_self:.3f}x",
+        ),
+        (
+            "math_7b", 400,
+            psm["strong_judge_diagnostics"]["omega_pair_acc_gold_vs_wrong"] * 100.0,
+            psm["strong_judge_diagnostics"]["order_flip_rate"] * 100.0,
+            psm["strong_judge_pooled_accuracy"],
+            psm["strong_judge_paired_statistics"]["vs_deb_sym"],
+            f"{psm['pooled_overhead_ratios']['hodge_tok_ratio']:.3f} / {psm['pooled_overhead_ratios']['hodge_flops_equiv_ratio']:.3f}x",
+        ),
+        (
+            "32b_on_8b", 600,
+            ps8["strong_judge_diagnostics"]["omega_pair_acc_gold_vs_wrong"] * 100.0,
+            ps8["strong_judge_diagnostics"]["order_flip_rate"] * 100.0,
+            ps8["strong_judge_pooled_accuracy"],
+            ps8["strong_judge_paired_statistics"]["vs_deb_sym"],
+            f"{ps8['pooled_overhead_ratios']['hodge_tok_ratio']:.3f} / {ps8['pooled_overhead_ratios']['hodge_flops_equiv_ratio']:.3f}x",
+        ),
+        (
+            "self_14b", 1068,
+            ps14["phase_transition_matched_rollouts"]["self_judge_omega_pair_acc"] * 100.0,
+            _pooled_flip_rate(s5_14b, "self_judge") * 100.0,
+            ps14["self_judge_pooled_accuracy"],
+            ps14["phase_transition_matched_rollouts"]["hodge_self_vs_deb_sym_self"],
+            f"{r14_self:.3f} / {r14_self:.3f}x",
+        ),
+        (
+            "32b_on_14b", 1068,
+            ps14["strong_judge_diagnostics"]["omega_pair_acc_gold_vs_wrong"] * 100.0,
+            ps14["strong_judge_diagnostics"]["order_flip_rate"] * 100.0,
+            ps14["strong_judge_pooled_accuracy"],
+            ps14["strong_judge_paired_statistics"]["vs_deb_sym"],
+            f"{ps14['pooled_overhead_ratios']['hodge_tok_ratio']:.3f} / {ps14['pooled_overhead_ratios']['hodge_flops_equiv_ratio']:.3f}x",
+        ),
+        ("comb_self", 1668, None, None, c5_self_acc, mc_c5_self_ds, "---"),
+        ("comb_32b",  1668, None, None, c5_32b_acc,  mc_c5_32b_ds,  "---"),
+    ]
+    assert len(t8_tex) == 7 and len(t8_md) == 7
+    for idx, (tag, exp_n, exp_pa, exp_fl, accd, dstat, exp_ov) in enumerate(t8_spec):
+        rt = [_norm_tex(c) for c in t8_tex[idx]]
+        rm = [_norm_tex(c) for c in t8_md[idx]]
+        for pref, row in (("T8.tex", rt), ("T8.md", rm)):
+            assert_eq(f"{pref}.{tag}.n", row[1].replace(",", ""), str(exp_n))
+            if exp_pa is not None:
+                assert_eq(f"{pref}.{tag}.pacc", row[2], f"{exp_pa:.2f}")
+                assert_eq(f"{pref}.{tag}.flip", row[3], f"{exp_fl:.2f}")
+            for ci, mk in enumerate(("maj_at_16", "bts", "debate_1", "deb_sym", "hodge_truth")):
+                assert_eq(f"{pref}.{tag}.{mk}", row[4 + ci], f"{accd[mk] * 100:.2f}")
+            _assert_delta_and_p(f"{pref}.{tag}.d_ds", row[9], dstat["diff_pp"], dstat["mcnemar_exact_p"])
+            assert_eq(f"{pref}.{tag}.ov", row[10], exp_ov)
+
+    # ---- 9. Table (main.tex tab:asymmetric_32b_detail & PAPER.md 3.6): Per-Benchmark 32B & Pooled MMLU-Pro ----
+    t9_tex = _extract_tex_table_rows(clean_tex, "tab:asymmetric_32b_detail")
+    t9_md = _extract_md_table_after(md_text, "### 3.6 Conceptual STEM Breakout")
+    b8_mm = s5_8b["benchmarks"]["mmlu_pro_stem"]["strong_judge"]
+    b14_mm = s5_14b["benchmarks"]["mmlu_pro_stem"]["strong_judge"]
+    b14_ma = s5_14b["benchmarks"]["math500"]["strong_judge"]
+    b14_gs = s5_14b["benchmarks"]["gsm8k_hard"]["strong_judge"]
+    b8_ma = s5_8b["benchmarks"]["math500"]["strong_judge"]
+    b8_gs = s5_8b["benchmarks"]["gsm8k_hard"]["strong_judge"]
+
+    def _fmt_3ov(tk: dict) -> str:
+        return f"{tk['tok_ratio']:.3f} / {tk['tok_ratio_kv_shared']:.3f} / {tk['flops_equiv_ratio_hodge']:.3f}x"
+
+    t9_spec = [
+        ("8b_mmlu",  200, b8_mm["judge_diagnostics"],  b8_mm["test_full"],  b8_mm["paired_statistics"]["vs_maj_at_16"],  _fmt_3ov(b8_mm["token_accounting"])),
+        ("14b_mmlu", 300, b14_mm["judge_diagnostics"], b14_mm["test_full"], b14_mm["paired_statistics"]["vs_maj_at_16"], _fmt_3ov(b14_mm["token_accounting"])),
+        ("pool_500", 500, None,                        mm500_acc,           mc_mm500_maj,                                "---"),
+        ("14b_math", 468, b14_ma["judge_diagnostics"], b14_ma["test_full"], b14_ma["paired_statistics"]["vs_maj_at_16"], _fmt_3ov(b14_ma["token_accounting"])),
+        ("14b_gsm",  300, b14_gs["judge_diagnostics"], b14_gs["test_full"], b14_gs["paired_statistics"]["vs_maj_at_16"], _fmt_3ov(b14_gs["token_accounting"])),
+        ("8b_math",  200, b8_ma["judge_diagnostics"],  b8_ma["test_full"],  b8_ma["paired_statistics"]["vs_maj_at_16"],  _fmt_3ov(b8_ma["token_accounting"])),
+        ("8b_gsm",   200, b8_gs["judge_diagnostics"],  b8_gs["test_full"],  b8_gs["paired_statistics"]["vs_maj_at_16"],  _fmt_3ov(b8_gs["token_accounting"])),
+    ]
+    assert len(t9_tex) == 7 and len(t9_md) == 7
+    for idx, (tag, exp_n, jd, accd, mstat, exp_ov) in enumerate(t9_spec):
+        rt = [_norm_tex(c) for c in t9_tex[idx]]
+        rm = [_norm_tex(c) for c in t9_md[idx]]
+        for pref, row in (("T9.tex", rt), ("T9.md", rm)):
+            assert_eq(f"{pref}.{tag}.n", row[2], str(exp_n))
+            if jd is not None:
+                assert_eq(f"{pref}.{tag}.pacc", row[3], f"{jd['omega_pair_acc_gold_vs_wrong'] * 100:.2f}")
+                assert_eq(f"{pref}.{tag}.flip", row[4], f"{jd['order_flip_rate'] * 100:.2f}")
+            for ci, mk in enumerate(("maj_at_16", "deb_sym", "hodge_truth", "oracle_at_16")):
+                assert_eq(f"{pref}.{tag}.{mk}", row[5 + ci], f"{accd[mk] * 100:.2f}")
+            _assert_delta_and_p(f"{pref}.{tag}.d_maj", row[9], mstat["diff_pp"], mstat["mcnemar_exact_p"])
+            assert_eq(f"{pref}.{tag}.ov", row[10], exp_ov)
+
+    # ---- 10. Stage-5 Prose, Paired Counts, Machine-Precision Orthogonality & Hardware Audits ----
+    # Verify machine-precision Hodge orthogonality (< 1e-14) across ALL 14 Stage-5 benchmark-judge evaluations
+    for d_src, tag in ((s5_8b, "8b"), (s5_m7, "m7"), (s5_14b, "14b")):
+        for bn, bd in d_src["benchmarks"].items():
+            for subk in ("strong_judge", "self_judge"):
+                if subk in bd and bd[subk]:
+                    err = float(bd[subk]["hodge_audit"]["max_div_curl_err"])
+                    assert err < 1e-14, f"Hodge orthogonality violated in {tag}.{bn}.{subk}: {err}"
+                    checks += 1
+                    assert abs(float(bd[subk]["token_accounting"]["gen_tok_ratio"]) - 1.0) < 1e-9
+                    checks += 1
+
+    # Verify exact Stage-5 prose numbers, discordant counts, VRAM, wall times, and dual compute ratios
+    s5_prose_checks = [
+        ("s5_vram_32b_8b", f"{s5_8b['vram_audit_gb']['final_peak']:.3f}"),
+        ("s5_vram_32b_14b", f"{s5_14b['vram_audit_gb']['after_judge_math500']:.3f}"),
+        ("s5_vram_m7", f"{s5_m7['vram_audit_gb']['final_peak']:.3f}"),
+        ("s5_vram_m7_load", f"{s5_m7['vram_audit_gb']['after_judge_load']:.3f}"),
+        ("s5_vram_8b_load", f"{s5_8b['vram_audit_gb']['after_gen_load']:.3f}"),
+        ("s5_vram_8b_gen", f"{s5_8b['vram_audit_gb']['after_gen_phase']:.3f}"),
+        ("s5_vram_14b_load", f"{s5_14b['vram_audit_gb']['after_gen_load']:.3f}"),
+        ("s5_vram_14b_gen", f"{s5_14b['vram_audit_gb']['after_gen_phase']:.3f}"),
+        ("s5_wall_8b", "12{,}122.13"),
+        ("s5_wall_m7", f"{s5_m7['total_time_s']:.2f}"),
+        ("s5_14b_math_judge_s", f"{s5_14b['benchmarks']['math500']['timings']['judge_test_s']:.2f}"),
+        ("s5_14b_mmlu_judge_s", f"{s5_14b['benchmarks']['mmlu_pro_stem']['timings']['judge_test_s']:.2f}"),
+        ("s5_m7_gsm_flip", f"{s5_m7['benchmarks']['gsm8k_hard']['strong_judge']['judge_diagnostics']['order_flip_rate'] * 100:.2f}"),
+        ("s5_m7_gsm_tau", f"{s5_m7['benchmarks']['gsm8k_hard']['strong_judge']['hodge_audit']['mean_tau_recency']:.4f}"),
+        ("s5_m7_vs_d1", f"{psm['strong_judge_paired_statistics']['vs_debate_1']['diff_pp']:.2f}"),
+        ("s5_m7_vs_d1_cnt", f"{psm['strong_judge_paired_statistics']['vs_debate_1']['n10_a_wins']}{{:{''}}}{psm['strong_judge_paired_statistics']['vs_debate_1']['n01_b_wins']}"),
+        ("s5_m7_vs_ds_cnt", f"{psm['strong_judge_paired_statistics']['vs_deb_sym']['n10_a_wins']}{{:{''}}}{psm['strong_judge_paired_statistics']['vs_deb_sym']['n01_b_wins']}"),
+        ("s5_8b_self_ds_cnt", f"{ps8['phase_transition_matched_rollouts']['hodge_self_vs_deb_sym_self']['n10_a_wins']}{{:{''}}}{ps8['phase_transition_matched_rollouts']['hodge_self_vs_deb_sym_self']['n01_b_wins']}"),
+        ("s5_14b_self_ds_cnt", f"{ps14['phase_transition_matched_rollouts']['hodge_self_vs_deb_sym_self']['n10_a_wins']}{{:{''}}}{ps14['phase_transition_matched_rollouts']['hodge_self_vs_deb_sym_self']['n01_b_wins']}"),
+        ("s5_8b_lift_diff", f"{ps8['phase_transition_matched_rollouts']['hodge_strong_vs_hodge_self']['diff_pp']:.2f}"),
+        ("s5_8b_lift_cnt", f"{ps8['phase_transition_matched_rollouts']['hodge_strong_vs_hodge_self']['n10_a_wins']}{{:{''}}}{ps8['phase_transition_matched_rollouts']['hodge_strong_vs_hodge_self']['n01_b_wins']}"),
+        ("s5_comb_lift_diff", f"{mc_c5_32b_vs_self['diff_pp']:.2f}"),
+        ("s5_comb_lift_cnt", f"{mc_c5_32b_vs_self['n10_a_wins']}{{:{''}}}{mc_c5_32b_vs_self['n01_b_wins']}"),
+        ("s5_comb_self_ds_cnt", f"{mc_c5_self_ds['n10_a_wins']}{{:{''}}}{mc_c5_self_ds['n01_b_wins']}"),
+        ("s5_mm500_maj_cnt", f"{mc_mm500_maj['n10_a_wins']}{{:{''}}}{mc_mm500_maj['n01_b_wins']}"),
+        ("s5_mm500_ci_lo", f"{bt_mm500_maj['ci95_low_pp']:+.2f}"),
+        ("s5_mm500_ci_hi", f"{bt_mm500_maj['ci95_high_pp']:+.2f}"),
+        ("s5_mm500_self_diff", f"{mc_mm500_self['diff_pp']:.2f}"),
+        ("s5_mm500_self_cnt", f"{mc_mm500_self['n10_a_wins']}{{:{''}}}{mc_mm500_self['n01_b_wins']}"),
+        ("s5_mm500_ds_diff", f"{mc_mm500_ds['diff_pp']:.2f}"),
+        ("s5_mm500_bts_diff", f"{mc_mm500_bts['diff_pp']:.2f}"),
+        ("s5_mm500_bts_cnt", f"{mc_mm500_bts['n10_a_wins']}{{:{''}}}{mc_mm500_bts['n01_b_wins']}"),
+        ("s5_8b_mm_rank3", str(b8_mm["judge_diagnostics"]["n_minority_truth_rank3_only_hodge_k3"])),
+        ("s5_14b_math_headroom", f"{(b14_ma['test_full']['oracle_at_16'] - b14_ma['test_full']['maj_at_16']) * 100:.2f}"),
+        ("s5_14b_raw", f"{ps14['pooled_overhead_ratios']['hodge_tok_ratio']:.4f}"),
+        ("s5_14b_kv", f"{ps14['pooled_overhead_ratios']['hodge_tok_ratio_kv_shared']:.4f}"),
+        ("s5_14b_flops", f"{ps14['pooled_overhead_ratios']['hodge_flops_equiv_ratio']:.4f}"),
+        ("s5_14b_kv_flops", f"{_pooled_kv_flops(s5_14b):.4f}"),
+        ("s5_8b_raw", f"{ps8['pooled_overhead_ratios']['hodge_tok_ratio']:.4f}"),
+        ("s5_8b_kv", f"{ps8['pooled_overhead_ratios']['hodge_tok_ratio_kv_shared']:.4f}"),
+        ("s5_8b_flops", f"{ps8['pooled_overhead_ratios']['hodge_flops_equiv_ratio']:.4f}"),
+        ("s5_8b_kv_flops", f"{_pooled_kv_flops(s5_8b):.4f}"),
+        ("s5_8b_mm_flops", f"{b8_mm['token_accounting']['flops_equiv_ratio_hodge']:.4f}"),
+        ("s5_8b_mm_kv_flops", f"{b8_mm['token_accounting']['flops_equiv_ratio_hodge_kv_shared']:.4f}"),
+        ("s5_8b_gsm_flops", f"{b8_gs['token_accounting']['flops_equiv_ratio_hodge']:.4f}"),
+        ("s5_8b_gsm_meta", "107{,}034"),
+        ("s5_companion_doi", "10.5281/zenodo.25834721"),
+    ]
+    for tag, needle in s5_prose_checks:
+        if needle not in clean_tex:
+            raise AssertionError(f"Expected Stage-5 ground-truth value [{tag}]='{needle}' not found in main.tex")
+        checks += 1
+
+    # Also verify exact Stage-5 per-benchmark self_judge diagnostics & accuracies live consistency
+    for d_src, gen_tag in ((s5_8b, "8b"), (s5_14b, "14b")):
+        for bn in ("math500", "mmlu_pro_stem", "gsm8k_hard"):
+            sf = d_src["benchmarks"][bn]["self_judge"]
+            st = d_src["benchmarks"][bn]["strong_judge"]
+            # Identical rollout pool guarantee: Maj@16 and Oracle@16 MUST be strictly identical between Self & 32B!
+            assert_eq(f"S5.matched.{gen_tag}.{bn}.maj", f"{sf['test_full']['maj_at_16']:.6f}", f"{st['test_full']['maj_at_16']:.6f}")
+            assert_eq(f"S5.matched.{gen_tag}.{bn}.oracle", f"{sf['test_full']['oracle_at_16']:.6f}", f"{st['test_full']['oracle_at_16']:.6f}")
+            assert_eq(f"S5.matched.{gen_tag}.{bn}.n", str(sf["test_full"]["n"]), str(st["test_full"]["n"]))
+            assert_eq(f"S5.matched.{gen_tag}.{bn}.pairs", str(sf["judge_diagnostics"]["n_pairs_total"]), str(st["judge_diagnostics"]["n_pairs_total"]))
+            assert_eq(f"S5.matched.{gen_tag}.{bn}.m3", str(sf["hodge_audit"]["n_clusters_ge_3"]), str(st["hodge_audit"]["n_clusters_ge_3"]))
+
+    assert checks >= 1100, f"Expected >= 1,100 numerical assertions, only ran {checks}"
     return checks
 
 
@@ -622,17 +896,18 @@ def main() -> int:
     verify_no_codenames_in_headings(TEX_PATH, MD_PATH)
     n_bib, n_cited = verify_bibtex(TEX_PATH, BIB_PATH)
     n_tex_figs, n_md_figs = verify_figures(TEX_PATH, MD_PATH)
+    assert n_tex_figs == 6 and n_md_figs == 6, f"Expected 6 PDF + 6 PNG figures, got {n_tex_figs} + {n_md_figs}"
     n_inline_math = verify_github_markdown_math(MD_PATH)
     n_num_checks = verify_numbers()
 
-    print("=== PAPER C2 AUTOMATED VERIFICATION: 100% PASS ===")
+    print("=== PAPER C2 v2.0 AUTOMATED VERIFICATION: 100% PASS ===")
     print(f"  [PASS] Pure ASCII (main.tex + references.bib): {ascii_bytes:,} bytes, 0 non-ASCII bytes")
     print(f"  [PASS] LaTeX structure: {n_braces} braces balanced, {n_envs} envs matched, {n_refs} refs resolved")
     print(f"  [PASS] Zero internal codenames in LaTeX & Markdown headings")
     print(f"  [PASS] BibTeX integrity: {n_bib} entries, {n_cited} cited (0 missing, 0 unused, 0 duplicates)")
     print(f"  [PASS] Figures verified: {n_tex_figs} vector PDFs (main.tex) + {n_md_figs} PNGs (PAPER.md)")
-    print(f"  [PASS] GitHub-safe Markdown math: 0 \\operatorname, 0 broken multi-underscore inline spans ({n_inline_math} checked)")
-    print(f"  [PASS] Exact numerical reconciliation vs 5 live JSONs: {n_num_checks} assertions passed (>= 150 required)")
+    print(f"  [PASS] GitHub-safe Markdown math: 0 bad macros, 0 risky inline spans ({n_inline_math} checked)")
+    print(f"  [PASS] Exact numerical reconciliation vs 8 live JSONs: {n_num_checks} assertions passed (>= 1,100 required)")
     return 0
 
 

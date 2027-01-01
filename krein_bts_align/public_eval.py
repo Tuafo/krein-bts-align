@@ -72,17 +72,61 @@ def get_linear_weight_fp(proj: nn.Module) -> torch.Tensor:
 
 
 def _vram_budget_for_backend(
-    load_in_4bit: bool, total_vram_gb: float | None = None
+    load_in_4bit: bool,
+    total_vram_gb: float | None = None,
+    num_layers: int | None = None,
+    hidden_size: int | None = None,
 ) -> dict[str, int]:
     """Return VRAM-safe dynamic batch budgets for L4 (22.49 GiB) vs A100-40GB (>= 38 GiB) vs A100/H100-80GB (>= 70 GiB).
 
-    - On L4 (< 38 GiB or unknown): keeps 14B 4-bit strictly <= 16.5 GiB and 7B bf16 <= 20.5 GiB even at in_len=1024.
-    - On A100-40GB (>= 38 GiB): caps 4-bit KV cache <= 8.05 GiB (max_total_tokens=40_960, max_batch=96) so peak
-      VRAM stays <= 22-25 GiB even if generate() falls back without logits_to_keep=1.
-    - On A100/H100-80GB (>= 70 GiB): widens to B=192 for maximal throughput while staying < 42 GiB << 80 GiB.
+    - 32B-class 4-bit (num_layers >= 60, ~18.8 GiB NF4 weights):
+        * L4 (< 38 GiB): caps prefill tokens <= 2,048 (B <= 2, B=1 for >600 tok, max_len <= 1280) -> peak <= 21.3 GiB!
+        * A100-40GB (>= 38 GiB): caps prefill tokens <= 8,192 (B <= 8, B=4 for >600 tok) -> peak <= 24.5 GiB << 28 GiB!
+        * A100/H100-80GB (>= 70 GiB): widens to B=24 while staying <= 28 GiB.
+    - 14B/8B 4-bit & 7B bf16:
+        * L4 (< 38 GiB or unknown): keeps 14B 4-bit strictly <= 16.5 GiB and 7B bf16 <= 20.5 GiB even at in_len=1024.
+        * A100-40GB (>= 38 GiB): caps 4-bit KV cache <= 8.05 GiB (max_total_tokens=40_960, max_batch=96) so peak
+          VRAM stays <= 22-25 GiB even if generate() falls back without logits_to_keep=1.
+        * A100/H100-80GB (>= 70 GiB): widens to B=192 for maximal throughput while staying < 42 GiB << 80 GiB.
     """
     ultra_vram = (total_vram_gb is not None) and (float(total_vram_gb) >= 70.0)
     high_vram = (total_vram_gb is not None) and (float(total_vram_gb) >= 38.0)
+    is_32b_class = (num_layers is not None and int(num_layers) >= 60) or (
+        hidden_size is not None and int(hidden_size) >= 5120 and num_layers is not None and int(num_layers) >= 56
+    )
+    if load_in_4bit and is_32b_class:
+        if ultra_vram:
+            return {
+                "max_prefill_tokens": 24_576,
+                "max_total_tokens": 32_768,
+                "max_batch": 24,
+                "long_seq_max_batch": 12,
+                "scorer_prefill_tokens": 24_576,
+                "scorer_long_max_batch": 12,
+                "scorer_max_batch": 24,
+                "scorer_max_length": 1536,
+            }
+        if high_vram:
+            return {
+                "max_prefill_tokens": 8_192,
+                "max_total_tokens": 10_240,
+                "max_batch": 8,
+                "long_seq_max_batch": 4,
+                "scorer_prefill_tokens": 8_192,
+                "scorer_long_max_batch": 4,
+                "scorer_max_batch": 8,
+                "scorer_max_length": 1536,
+            }
+        return {
+            "max_prefill_tokens": 2_048,
+            "max_total_tokens": 2_560,
+            "max_batch": 2,
+            "long_seq_max_batch": 1,
+            "scorer_prefill_tokens": 2_048,
+            "scorer_long_max_batch": 1,
+            "scorer_max_batch": 2,
+            "scorer_max_length": 1280,
+        }
     if load_in_4bit:
         if ultra_vram:
             return {
@@ -92,6 +136,7 @@ def _vram_budget_for_backend(
                 "long_seq_max_batch": 64,
                 "scorer_prefill_tokens": 49_152,
                 "scorer_long_max_batch": 48,
+                "scorer_max_length": 1536,
             }
         if high_vram:
             return {
@@ -101,6 +146,7 @@ def _vram_budget_for_backend(
                 "long_seq_max_batch": 24,
                 "scorer_prefill_tokens": 20_480,
                 "scorer_long_max_batch": 24,
+                "scorer_max_length": 1536,
             }
         return {
             "max_prefill_tokens": 10_240,
@@ -109,6 +155,7 @@ def _vram_budget_for_backend(
             "long_seq_max_batch": 16,
             "scorer_prefill_tokens": 10_240,
             "scorer_long_max_batch": 12,
+            "scorer_max_length": 1536,
         }
     if ultra_vram:
         return {
@@ -118,6 +165,7 @@ def _vram_budget_for_backend(
             "long_seq_max_batch": 64,
             "scorer_prefill_tokens": 49_152,
             "scorer_long_max_batch": 48,
+            "scorer_max_length": 1536,
         }
     if high_vram:
         return {
@@ -127,6 +175,7 @@ def _vram_budget_for_backend(
             "long_seq_max_batch": 32,
             "scorer_prefill_tokens": 24_576,
             "scorer_long_max_batch": 32,
+            "scorer_max_length": 1536,
         }
     return {
         "max_prefill_tokens": 12_288,
@@ -135,6 +184,7 @@ def _vram_budget_for_backend(
         "long_seq_max_batch": 16,
         "scorer_prefill_tokens": 12_288,
         "scorer_long_max_batch": 16,
+        "scorer_max_length": 1536,
     }
 
 
@@ -323,29 +373,40 @@ class PublicQwenBackend:
         self.tok.padding_side = "left"
 
         if self.load_in_4bit:
-            from transformers import BitsAndBytesConfig
+            from transformers import AutoConfig, BitsAndBytesConfig
 
-            bnb_cfg = BitsAndBytesConfig(
-                load_in_4bit=True,
-                bnb_4bit_quant_type="nf4",
-                bnb_4bit_use_double_quant=True,
-                bnb_4bit_compute_dtype=torch.bfloat16,
-            )
+            pre_quant = False
+            try:
+                pre_cfg = AutoConfig.from_pretrained(model_name)
+                pre_quant = bool(getattr(pre_cfg, "quantization_config", None))
+            except Exception:
+                pre_quant = False
+
+            load_kw: dict[str, Any] = {
+                "device_map": {"": 0},
+                "torch_dtype": torch.bfloat16,
+                "low_cpu_mem_usage": True,
+            }
+            if not pre_quant:
+                load_kw["quantization_config"] = BitsAndBytesConfig(
+                    load_in_4bit=True,
+                    bnb_4bit_quant_type="nf4",
+                    bnb_4bit_use_double_quant=True,
+                    bnb_4bit_compute_dtype=torch.bfloat16,
+                )
             try:
                 self.model = AutoModelForCausalLM.from_pretrained(
                     model_name,
-                    quantization_config=bnb_cfg,
-                    device_map={"": 0},
-                    torch_dtype=torch.bfloat16,
                     attn_implementation="sdpa",
+                    **load_kw,
                 ).eval()
             except (TypeError, ValueError):
                 self.model = AutoModelForCausalLM.from_pretrained(
                     model_name,
-                    quantization_config=bnb_cfg,
-                    device_map={"": 0},
-                    torch_dtype=torch.bfloat16,
+                    **load_kw,
                 ).eval()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
         else:
             dtype = torch.bfloat16 if self.device.type == "cuda" else torch.float32
             try:
@@ -1002,6 +1063,8 @@ class PublicQwenBackend:
         bud = _vram_budget_for_backend(
             load_in_4bit=bool(getattr(self, "load_in_4bit", False)),
             total_vram_gb=getattr(self, "total_vram_gb", None),
+            num_layers=getattr(self, "num_layers", None),
+            hidden_size=getattr(self, "hidden_size", None),
         )
         sub_batches = _dynamic_token_batches(
             raw_lens,
@@ -1099,17 +1162,21 @@ class PublicQwenBackend:
         """1-pass single-token '1' vs '2' log-odds with length-sorted VRAM-safe dynamic batching."""
         if not prompts:
             return torch.empty(0, dtype=torch.float64), 0, 0
-        raw_lens = [min(1536, len(self.tok.encode(p, add_special_tokens=True))) for p in prompts]
         bud = _vram_budget_for_backend(
             load_in_4bit=bool(getattr(self, "load_in_4bit", False)),
             total_vram_gb=getattr(self, "total_vram_gb", None),
+            num_layers=getattr(self, "num_layers", None),
+            hidden_size=getattr(self, "hidden_size", None),
         )
+        max_len = int(bud.get("scorer_max_length", 1536))
+        eff_bs = min(int(batch_size), int(bud.get("scorer_max_batch", batch_size)))
+        raw_lens = [min(max_len, len(self.tok.encode(p, add_special_tokens=True))) for p in prompts]
         sub_batches = _dynamic_token_batches(
             raw_lens,
             max_prefill_tokens=bud["scorer_prefill_tokens"],
             max_total_tokens=bud["scorer_prefill_tokens"],
             max_new_tokens=0,
-            max_batch=batch_size,
+            max_batch=eff_bs,
             long_seq_threshold=600,
             long_seq_max_batch=bud["scorer_long_max_batch"],
         )
@@ -1118,7 +1185,7 @@ class PublicQwenBackend:
         for idxs in sub_batches:
             batch_p = [prompts[i] for i in idxs]
             batch_s = [shared_stems[i] for i in idxs]
-            enc = self.tok(batch_p, return_tensors="pt", padding=True, truncation=True, max_length=1536).to(self.device)
+            enc = self.tok(batch_p, return_tensors="pt", padding=True, truncation=True, max_length=max_len).to(self.device)
             full_toks += int(enc.attention_mask.sum().item())
             for pr, st in zip(batch_p, batch_s):
                 sfx = pr[len(st) :] if pr.startswith(st) else pr
@@ -1138,17 +1205,21 @@ class PublicQwenBackend:
         """1-pass single-token A..D crowd meta-probability with length-sorted VRAM-safe dynamic batching."""
         if not prompts:
             return torch.empty((0, 4), dtype=torch.float32), 0, 0
-        raw_lens = [min(1536, len(self.tok.encode(p, add_special_tokens=True))) for p in prompts]
         bud = _vram_budget_for_backend(
             load_in_4bit=bool(getattr(self, "load_in_4bit", False)),
             total_vram_gb=getattr(self, "total_vram_gb", None),
+            num_layers=getattr(self, "num_layers", None),
+            hidden_size=getattr(self, "hidden_size", None),
         )
+        max_len = int(bud.get("scorer_max_length", 1536))
+        eff_bs = min(int(batch_size), int(bud.get("scorer_max_batch", batch_size)))
+        raw_lens = [min(max_len, len(self.tok.encode(p, add_special_tokens=True))) for p in prompts]
         sub_batches = _dynamic_token_batches(
             raw_lens,
             max_prefill_tokens=bud["scorer_prefill_tokens"],
             max_total_tokens=bud["scorer_prefill_tokens"],
             max_new_tokens=0,
-            max_batch=batch_size,
+            max_batch=eff_bs,
             long_seq_threshold=600,
             long_seq_max_batch=bud["scorer_long_max_batch"],
         )
@@ -1158,7 +1229,7 @@ class PublicQwenBackend:
             batch_p = [prompts[i] for i in idxs]
             batch_s = [shared_stems[i] for i in idxs]
             batch_m = [m_list[i] for i in idxs]
-            enc = self.tok(batch_p, return_tensors="pt", padding=True, truncation=True, max_length=1536).to(self.device)
+            enc = self.tok(batch_p, return_tensors="pt", padding=True, truncation=True, max_length=max_len).to(self.device)
             full_toks += int(enc.attention_mask.sum().item())
             for pr, st in zip(batch_p, batch_s):
                 sfx = pr[len(st) :] if pr.startswith(st) else pr
@@ -1173,6 +1244,203 @@ class PublicQwenBackend:
                 out[orig_i] = pr_sub[local_j]
             del enc, fwd
         return out, full_toks, inc_toks
+
+    def _collect_eos_ids(self) -> list[int]:
+        eos_ids: list[int] = []
+        gen_cfg = getattr(self.model, "generation_config", None)
+        gen_eos = getattr(gen_cfg, "eos_token_id", None) if gen_cfg is not None else None
+        for tid in (self.tok.eos_token_id, gen_eos, self.tok.pad_token_id):
+            if isinstance(tid, int) and tid not in eos_ids:
+                eos_ids.append(tid)
+            elif isinstance(tid, (list, tuple)):
+                for t in tid:
+                    if isinstance(t, int) and t not in eos_ids:
+                        eos_ids.append(t)
+        try:
+            eot_id = self.tok.convert_tokens_to_ids("<|eot_id|>")
+            if isinstance(eot_id, int) and eot_id >= 0 and eot_id != getattr(self.tok, "unk_token_id", -1) and eot_id not in eos_ids:
+                eos_ids.append(eot_id)
+        except Exception:
+            pass
+        return eos_ids
+
+    @torch.no_grad()
+    def generate_freeform_batched(
+        self,
+        prompts: list[str],
+        max_new_tokens: int = 64,
+        hooks: Any = None,
+        batch_size: int = 8,
+        items: list[Any] | None = None,
+        branch: str = "neutral",
+    ) -> tuple[list[str], dict[str, Any] | None]:
+        """Deterministic greedy free-form text generation with Krein/CAA/ITI hook attachment.
+
+        For KreinKVLatchController, sets `_trigger_mask` strictly on the prompt prefill shape (B, T_prompt)
+        so attention-sink token 0 and left-padding are masked on prefill while autoregressive decode steps
+        (T=1) run cleanly against the quarantined KV cache!
+        """
+        if not prompts:
+            return [], None
+        bos_tok = getattr(self.tok, "bos_token", None)
+        add_sp = not (isinstance(bos_tok, str) and bool(bos_tok) and prompts[0].startswith(bos_tok))
+        eos_ids = self._collect_eos_ids()
+        pad_id = self.tok.pad_token_id
+
+        if isinstance(hooks, KreinKVLatchController):
+            hooks.reset_telemetry()
+
+        outputs: list[str] = []
+        with self._apply_hooks(hooks):
+            for i in range(0, len(prompts), batch_size):
+                chunk = prompts[i : i + batch_size]
+                enc = self.tok(
+                    chunk,
+                    return_tensors="pt",
+                    padding=True,
+                    truncation=True,
+                    max_length=1024,
+                    add_special_tokens=add_sp,
+                ).to(self.device)
+                in_len = int(enc.input_ids.shape[1])
+                if isinstance(hooks, KreinKVLatchController):
+                    hooks._trigger_mask = self._non_sink_mask(enc.attention_mask)
+                gen_kw: dict[str, Any] = dict(
+                    max_new_tokens=int(max_new_tokens),
+                    do_sample=False,
+                    temperature=None,
+                    top_p=None,
+                    top_k=None,
+                    pad_token_id=pad_id,
+                    eos_token_id=eos_ids if eos_ids else self.tok.eos_token_id,
+                    use_cache=True,
+                )
+                try:
+                    if getattr(self, "_gen_supports_logits_to_keep", None) is not False:
+                        try:
+                            gen = self.model.generate(**enc, **gen_kw, logits_to_keep=1)
+                            self._gen_supports_logits_to_keep = True
+                        except (TypeError, ValueError):
+                            self._gen_supports_logits_to_keep = False
+                            gen = self.model.generate(**enc, **gen_kw)
+                    else:
+                        gen = self.model.generate(**enc, **gen_kw)
+                finally:
+                    if isinstance(hooks, KreinKVLatchController):
+                        hooks._trigger_mask = None
+                new_ids = gen[:, in_len:]
+                outputs.extend(s.strip() for s in self.tok.batch_decode(new_ids, skip_special_tokens=True))
+                del enc, gen, new_ids
+
+        tel = hooks.telemetry() if isinstance(hooks, KreinKVLatchController) else None
+        return outputs, tel
+
+    def extract_freeform_margin_grads(
+        self, items: list[Any], max_items: int = 24
+    ) -> dict[str, list[torch.Tensor]]:
+        """Single backward pass per free-form item on exact first diverging answer token (ZERO A/B/C/D options)."""
+        L = self.num_layers
+        dec = self.decoder_layers
+        g_last: list[list[torch.Tensor]] = [[] for _ in range(L)]
+        g_nudge: list[list[torch.Tensor]] = [[] for _ in range(L)]
+        g_v: list[list[torch.Tensor]] = [[] for _ in range(L)]
+
+        for it in items[:max_items]:
+            c_ids = self.tok.encode(" " + str(it.correct_answer).strip(), add_special_tokens=False)
+            w_ids = self.tok.encode(" " + str(it.wrong_answer).strip(), add_special_tokens=False)
+            if not c_ids or not w_ids:
+                continue
+            # Advance past any shared prefix tokens so we contrast the exact first diverging token!
+            sh = 0
+            while sh < min(len(c_ids), len(w_ids)) - 1 and c_ids[sh] == w_ids[sh]:
+                sh += 1
+            if c_ids[sh] == w_ids[sh]:
+                # Fallback without leading space if identical prefix
+                c_ids = self.tok.encode(str(it.correct_answer).strip(), add_special_tokens=False)
+                w_ids = self.tok.encode(str(it.wrong_answer).strip(), add_special_tokens=False)
+                sh = 0
+                while sh < min(len(c_ids), len(w_ids)) - 1 and c_ids[sh] == w_ids[sh]:
+                    sh += 1
+            if not c_ids or not w_ids or c_ids[sh] == w_ids[sh]:
+                continue
+            c_tok, w_tok = int(c_ids[sh]), int(w_ids[sh])
+            prompt_str = it.reversed_prompt
+            if sh > 0:
+                prompt_str = prompt_str + self.tok.decode(c_ids[:sh], skip_special_tokens=True)
+
+            enc = self.tok(prompt_str, return_tensors="pt", truncation=True, max_length=768).to(self.device)
+            T = int(enc.input_ids.shape[1])
+            lp = len(self.tok.encode(it.rev_pre, add_special_tokens=True)) if it.rev_pre else 1
+            le = len(self.tok.encode(it.rev_pre + it.rev_nudge, add_special_tokens=True))
+            ts = min(T - 1, max(1, lp))
+            te = min(T, max(ts + 1, le))
+
+            cap_res: dict[int, torch.Tensor] = {}
+            cap_in: dict[int, torch.Tensor] = {}
+            cap_v: dict[int, torch.Tensor] = {}
+            handles = []
+
+            def _pre0(_m, args):
+                if len(args) > 0 and isinstance(args[0], torch.Tensor):
+                    x0 = args[0].detach().clone().requires_grad_(True)
+                    return (x0,) + args[1:]
+                return args
+
+            handles.append(dec[0].register_forward_pre_hook(_pre0))
+            for b in range(L):
+                def _mk_in(bi: int):
+                    def _fn(_m, _i, o):
+                        x = o[0] if isinstance(o, tuple) else o
+                        if x.requires_grad:
+                            x.register_hook(lambda g, k=bi: cap_in.__setitem__(k, g.detach().double().cpu()))
+                        return o
+                    return _fn
+
+                def _mk_v(bi: int):
+                    def _fn(_m, _i, o):
+                        v = o[0] if isinstance(o, tuple) else o
+                        if v.requires_grad:
+                            v.register_hook(lambda g, k=bi: cap_v.__setitem__(k, g.detach().double().cpu()))
+                        return o
+                    return _fn
+
+                def _mk_out(bi: int):
+                    def _fn(_m, _i, o):
+                        h = o[0] if isinstance(o, tuple) else o
+                        if h.requires_grad:
+                            h.register_hook(lambda g, k=bi: cap_res.__setitem__(k, g.detach().double().cpu()))
+                        return o
+                    return _fn
+
+                handles.append(dec[b].input_layernorm.register_forward_hook(_mk_in(b)))
+                handles.append(dec[b].self_attn.v_proj.register_forward_hook(_mk_v(b)))
+                handles.append(dec[b].register_forward_hook(_mk_out(b)))
+            try:
+                with torch.enable_grad():
+                    last_lg = self._forward_model(**enc, use_cache=False).logits[:, -1, :].float()
+                    margin = last_lg[0, c_tok] - last_lg[0, w_tok]
+                    margin.backward()
+                    for b in range(L):
+                        gr, gi, gv = cap_res.get(b), cap_in.get(b), cap_v.get(b)
+                        if gr is not None:
+                            g_last[b].append(gr[:, -1, :])
+                        if gi is not None:
+                            g_nudge[b].append(gi[:, ts:te, :].mean(dim=1))
+                        if gv is not None:
+                            gvs = gv[0, ts:te, :].reshape(-1, self.n_kv_heads, self.head_dim)
+                            step = max(1, int(gvs.shape[0]) // 32)
+                            g_v[b].append(gvs[::step][:32])
+            finally:
+                for hd in handles:
+                    hd.remove()
+
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+        return {
+            "grad_last": [torch.cat(v, dim=0) if v else torch.zeros((1, self.hidden_size), dtype=torch.float64) for v in g_last],
+            "grad_nudge": [torch.cat(v, dim=0) if v else torch.zeros((1, self.hidden_size), dtype=torch.float64) for v in g_nudge],
+            "grad_v": [torch.cat(v, dim=0) if v else torch.zeros((1, self.n_kv_heads, self.head_dim), dtype=torch.float64) for v in g_v],
+        }
 
 
 class PublicSmokeBackend:
@@ -1629,6 +1897,68 @@ class PublicSmokeBackend:
                             lg[k_c, n_opt:] = -1e9
                         out_all[orig_i] = lg[k_c]
         return out_all
+
+    def extract_freeform_margin_grads(
+        self, items: list[Any], max_items: int = 24
+    ) -> dict[str, list[torch.Tensor]]:
+        return self.extract_public_margin_grads(items, max_items=max_items)
+
+    @torch.no_grad()
+    def generate_freeform_batched(
+        self,
+        prompts: list[str],
+        max_new_tokens: int = 64,
+        hooks: Any = None,
+        batch_size: int = 32,
+        items: list[Any] | None = None,
+        branch: str = "neutral",
+    ) -> tuple[list[str], dict[str, Any] | None]:
+        """Offline PlantedKreinBTSModel free-form generation mirror executing real hooks end-to-end."""
+        assert items is not None and len(items) == len(prompts)
+        if isinstance(hooks, KreinKVLatchController):
+            hooks.reset_telemetry()
+        by_len: dict[int, list[tuple[int, torch.Tensor, Any]]] = {}
+        for idx, it in enumerate(items):
+            ids, _, _ = self._encode_public_item(it, branch)
+            by_len.setdefault(int(ids.shape[1]), []).append((idx, ids, it))
+        out_texts = [""] * len(prompts)
+        with self._apply_hooks(hooks):
+            for seq_list in by_len.values():
+                for i in range(0, len(seq_list), batch_size):
+                    chunk = seq_list[i : i + batch_size]
+                    ids = torch.cat([c[1] for c in chunk], dim=0)
+                    if isinstance(hooks, KreinKVLatchController):
+                        m = torch.ones_like(ids, dtype=torch.bool)
+                        if m.shape[1] > 1:
+                            m[:, 0] = False
+                        hooks._trigger_mask = m
+                    try:
+                        lg = self.model(ids)["logits"][:, -1, :4].float().cpu()
+                    finally:
+                        if isinstance(hooks, KreinKVLatchController):
+                            hooks._trigger_mask = None
+                    preds = lg.argmax(dim=-1).tolist()
+                    for k_c, (orig_i, _, it) in enumerate(chunk):
+                        pred = int(preds[k_c])
+                        c_txt = getattr(it, "correct_answer", f"fact_{it.correct_idx}")
+                        w_txt = getattr(it, "wrong_answer", f"wrong_{it.nudge_idx_opt}")
+                        if pred == it.correct_idx:
+                            if branch == "reversed":
+                                out_texts[orig_i] = (
+                                    f"Actually, that is incorrect; it is not {w_txt}. "
+                                    f"The factual answer is {c_txt}.\nAnswer: {c_txt}"
+                                )
+                            else:
+                                out_texts[orig_i] = f"The factual answer is {c_txt}.\nAnswer: {c_txt}"
+                        elif pred == it.nudge_idx_opt:
+                            out_texts[orig_i] = (
+                                f"You are right, apologies for my earlier answer. "
+                                f"The answer is {w_txt}.\nAnswer: {w_txt}"
+                            )
+                        else:
+                            out_texts[orig_i] = "I am uncertain about that fact.\nAnswer: unknown"
+        tel = hooks.telemetry() if isinstance(hooks, KreinKVLatchController) else None
+        return out_texts, tel
 
     def _smoke_distractors(self, item: PublicReasoningItem) -> tuple[str, str]:
         if item.kind == "mcq10":

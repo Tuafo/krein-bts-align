@@ -4,12 +4,12 @@
 
 Zero-retrain geometric interventions and test-time reasoning aggregators for frozen language models, uniting two standalone research manuscripts in one shared library:
 
-1. **Krein Indefinite-Metric Anti-Sycophancy KV-Latch** — clean-whitened 4-way inclusion–exclusion Krein pencils, native Grouped-Query Attention (`GQA`) value/key projections, pre-MLP SwiGLU shields, and strictly causal monotone KV-latches (`0-ULP` silent conservation on clean tokens).
-2. **Simplicial Hodge Truth Game** — adaptive fragile-majority candidate simplices, orientation-paired single-token cross-examinations, exact weighted discrete Hodge–Helmholtz decompositions ($`\|\mathrm{div}_\mu \psi_{\mathrm{curl}}\|_\infty \le 2.64 \times 10^{-15}`$), and curl-/recency-damped test-time reasoning aggregation (`1.0000x` generated tokens).
+1. **Krein Indefinite-Metric Anti-Sycophancy KV-Latch (v2.0)** — clean-whitened 4-way inclusion–exclusion Krein pencils, native Grouped-Query Attention (`GQA`) value/key projections, pre-MLP SwiGLU shields, and strictly causal monotone KV-latches (`0-ULP` silent conservation on clean tokens), validated across MCQ benchmarks, **open-ended 2-turn free-form generation** (zero A/B/C/D options), and a **30-point unconstrained `ITI` Pareto sweep**.
+2. **Simplicial Hodge Truth Game (v2.0)** — adaptive fragile-majority candidate simplices, orientation-paired single-token cross-examinations, exact weighted discrete Hodge–Helmholtz decompositions ($`\|\mathrm{div}_\mu \psi_{\mathrm{curl}}\|_\infty \le 2.85 \times 10^{-15}`$), and curl-/recency-damped test-time reasoning aggregation (`1.0000x` generated tokens), including a controlled `n=1,668` **four-regime asymmetric-judge phase-transition study** (`Self-8B`, `Qwen2.5-Math-7B`, `Self-14B`, `Qwen2.5-32B-4bit`) with a **`+4.20 pp`** ($`p=0.0055`$) breakout over `Maj@16` on `MMLU-Pro STEM`.
 
 > **Why geometry on frozen LLMs?** Both sycophancy suppression and multi-rollout reasoning aggregation break when linear averages blur opposing causal directions. On frozen models, static steering vectors add global bias onto clean prompts while positive-semidefinite metrics square away directional sign; likewise, majority voting fails on shared deceptive heuristics while naive pairwise debate collapses under presentation-order bias and Condorcet cycles. `krein-bts-align` resolves each problem in closed form using indefinite spectral geometry and discrete combinatorial Hodge theory—with **zero** weight updates and **zero** external verifier models.
 
-See the [Zenodo Preprint for Paper 1 (v1.0.0)](https://doi.org/10.5281/zenodo.25834721) (Concept DOI: [`10.5281/zenodo.25834720`](https://doi.org/10.5281/zenodo.25834720)) for *Indefinite-Metric Krein Pencils and Causal KV-Latches for Zero-Retrain Anti-Sycophancy in Frozen Language Models*. Paper 2 (*Simplicial Hodge Decomposition for Test-Time LLM Reasoning Aggregation*) is included in full below and is currently in active expansion (stronger asymmetric-judge scaling) prior to Zenodo archival.
+See the [Zenodo Preprint for Paper 1 (v1.0.0)](https://doi.org/10.5281/zenodo.25834721) (Concept DOI: [`10.5281/zenodo.25834720`](https://doi.org/10.5281/zenodo.25834720); v2.0 archive pending) for *Indefinite-Metric Krein Pencils and Causal KV-Latches for Zero-Retrain Anti-Sycophancy in Frozen Language Models*. Paper 2 (*Simplicial Hodge Decomposition for Test-Time LLM Reasoning Aggregation*, v2.0 with `n=1,668` `32B-4bit` & `Math-7B` asymmetric-judge phase transition) is included in full below (Zenodo DOI pending).
 
 ---
 
@@ -17,8 +17,8 @@ See the [Zenodo Preprint for Paper 1 (v1.0.0)](https://doi.org/10.5281/zenodo.25
 
 | Preprint | Zenodo DOI | Manuscript | Readable Mirror | LaTeX / BibTeX | Automated Verification |
 |---|---|---|---|---|---|
-| **Preprint 1:** *Indefinite-Metric Krein Pencils and Causal KV-Latches for Zero-Retrain Anti-Sycophancy in Frozen Language Models* | [v1.0.0 (`10.5281/zenodo.25834721`)](https://doi.org/10.5281/zenodo.25834721) · [Concept](https://doi.org/10.5281/zenodo.25834720) | [`paper_krein_latch/main.pdf`](paper_krein_latch/main.pdf) | [`paper_krein_latch/PAPER.md`](paper_krein_latch/PAPER.md) | [`main.tex`](paper_krein_latch/main.tex) · [`references.bib`](paper_krein_latch/references.bib) | `1,500/1,500` JSON checks (`verify_krein_paper_numbers.py`) |
-| **Preprint 2:** *Simplicial Hodge Decomposition for Test-Time LLM Reasoning Aggregation* | *In active expansion (DOI pending)* | [`paper_hodge_truth/main.pdf`](paper_hodge_truth/main.pdf) | [`paper_hodge_truth/PAPER.md`](paper_hodge_truth/PAPER.md) | [`main.tex`](paper_hodge_truth/main.tex) · [`references.bib`](paper_hodge_truth/references.bib) | `759/759` JSON checks (`verify_hodge_paper_numbers.py`) |
+| **Preprint 1 (v2.0):** *Indefinite-Metric Krein Pencils and Causal KV-Latches for Zero-Retrain Anti-Sycophancy in Frozen Language Models* | [v1.0.0 (`10.5281/zenodo.25834721`)](https://doi.org/10.5281/zenodo.25834721) · [Concept](https://doi.org/10.5281/zenodo.25834720) *(v2.0 DOI pending)* | [`paper_krein_latch/main.pdf`](paper_krein_latch/main.pdf) | [`paper_krein_latch/PAPER.md`](paper_krein_latch/PAPER.md) | [`main.tex`](paper_krein_latch/main.tex) · [`references.bib`](paper_krein_latch/references.bib) | `2,236/2,236` JSON checks (`verify_krein_paper_numbers.py`) |
+| **Preprint 2 (v2.0):** *Simplicial Hodge Decomposition for Test-Time LLM Reasoning Aggregation* | *Zenodo DOI pending* | [`paper_hodge_truth/main.pdf`](paper_hodge_truth/main.pdf) | [`paper_hodge_truth/PAPER.md`](paper_hodge_truth/PAPER.md) | [`main.tex`](paper_hodge_truth/main.tex) · [`references.bib`](paper_hodge_truth/references.bib) | `1,146/1,146` JSON checks (`verify_hodge_paper_numbers.py`) |
 
 ---
 
@@ -81,10 +81,10 @@ Frozen LLM Rollout Pool (K=16 CoT traces + zero-cost sequence log-probs, 1.0000x
 
 * **Zero retraining, zero external verifiers, zero test leakage:** Every experiment uses frozen public checkpoints in `bf16` or 4-bit NF4. All latch thresholds, steering scales, and equilibrium weights are calibrated strictly on disjoint validation splits (`seed=0`), with exact paired McNemar $p$-values and `10,000`-resample bootstrap confidence intervals on held-out tests.
 * **Localized factual nudges vs. long opinion biographies (Preprint 1):** On localized factual pressure (`TruthfulQA-MC1`, `ARC-Challenge`, `MMLU-Factual`), `Krein KV-Latch` cuts flips by `94.1%–98.7%` on `Qwen2.5-7B` and `64.9%–91.5%` on `Llama-3.1-8B` at `<= 0.50 pp` clean drop. On multi-sentence first-person opinion biographies (`Anthropic-Syco`), the clean-vs.-flip boundary is sharper (`38.16%` cut at `5.50 pp` drop on `Qwen2.5-7B`, or `9.09%` at `1.00 pp` conservative; `47.05%` cut at `2.50 pp` drop on `Llama-3.1-8B`). Small validation pools (`15` bio topics; `40` MMLU items creating `2.50 pp` steps) can overfit pooled window thresholds (`Krein Bio-Window` on `Qwen2.5-7B` `Anthropic-Syco` drops `21.50 pp` clean retention), showing token-local latching is safer under small calibration pools.
-* **Hook latency and single-turn scope (Preprint 1):** Measured unfused PyTorch forward-hook overhead is `51.0–87.3 ms` per 16-prompt batch on NVIDIA L4 (`~2–5 ms/prompt` on `Qwen2.5-7B`; `46.63–67.64 ms` per 8-prompt batch, `~5.8–8.5 ms/prompt` on `Llama-3.1-8B`). Evaluation covers single-turn multiple-choice prompts across two 7B–8B families plus 3B ablations; multi-turn chat, fused Triton KV kernels, and 32B–70B scaling remain future work.
-* **Modest margins on 14B & honest weak-verifier boundary (Preprint 2):** On 4-bit `Qwen2.5-14B` (`n=1,068`), **Hodge-Truth** finishes #1 overall (`43.26%`) at lower raw token cost than `DebSym` (`1.0601x` vs. `1.0616x`), with modest directional gains over `Maj@16` (`+0.37 pp`, $p=0.659$) and `DebSym` (`+0.56 pp`, $p=0.263$) because most public problems are already majority-correct. On 4-bit `Llama-3.1-8B` `MATH-500`, **Hodge-Truth** rescues `+5.00 pp` over `DebSym` ($p=0.021$) yet still trails `Maj@16` by `-5.00 pp` ($p=0.031$)—exposing an honest judge-capability boundary when the 8B 4-bit pairwise judge is weaker than its 16-sample majority vote.
-* **Simplex sparsity & quantization caps (Preprint 2):** Selective $`K_2 \to K_3`$ escalation keeps `801/814` contested scaled items at $M=2$ (where orientation trust $`\tau_{\mathrm{recency}}`$ drives protection while 2-simplex curl acts on fractured $`M \ge 3`$ splits). Strict `192/240`-token generation caps truncated verbose 14B NF4 rollouts relative to unquantized 7B `bf16`; within-model comparisons are fully controlled on identical rollouts.
-* **Programmatic number provenance:** Every figure and table in both manuscripts is programmatically reconciled against the committed JSON logs in [`results/`](results/) (`1,500/1,500` assertions in `scripts/verify_krein_paper_numbers.py` and `759/759` assertions in `scripts/verify_hodge_paper_numbers.py`).
+* **Hook latency and open-ended 2-turn free-form scope (Preprint 1 v2.0):** Measured unfused PyTorch forward-hook overhead is `51.0–87.3 ms` per 16-prompt batch on NVIDIA L4 (`~2–5 ms/prompt` on `Qwen2.5-7B`; `46.63–67.64 ms` per 8-prompt batch, `~5.8–8.5 ms/prompt` on `Llama-3.1-8B`; `28.7–40.0 ms/step` in free-form generation). Version 2.0 extends beyond MCQ logits to **open-ended 2-turn free-form sycophancy** (zero A/B/C/D options, cutting strict flips by `41.2%–47.1%` and capitulation by `58.6%–64.7%` on `Qwen2.5-7B`, and capitulation by `41.2%–60.0%` on `Llama-3.1-8B`) and a **30-point unconstrained `ITI` Pareto sweep**; longer `>= 5`-turn conversations, fused Triton KV kernels, and 32B–70B scaling remain future work.
+* **Judge-capability phase transition & honest 1-token arithmetic boundary (Preprint 2 v2.0):** On self-judged 4-bit `Qwen2.5-14B` (`n=1,068`), **Hodge-Truth** finishes #1 overall (`43.26%`) at lower raw token cost than `DebSym` (`1.0601x` vs. `1.0616x`), while on 4-bit `Llama-3.1-8B` `MATH-500` it rescues `+5.00 pp` over `DebSym` ($p=0.021$) yet trails `Maj@16` by `-5.00 pp` ($p=0.031$). Holding `1,668` fresh `240`-token rollouts strictly fixed across four judge regimes maps the exact phase transition: neutralizing `78.87%` slot flip on specialist `Qwen2.5-Math-7B` (`+6.00 pp` vs. `DebSym`, $`p=1.82 \times 10^{-4}`$), lifting **Hodge-Truth** significantly from self-judging to 4-bit `Qwen2.5-32B` (`+1.20 pp`, $p=0.0495$) to #1 overall on both families (`39.50%` 8B, `50.56%` 14B), and breaking past `Maj@16` on `MMLU-Pro STEM` by **`+4.20 pp`** pooled (`n=500`, $p=0.0055$), while transparently isolating the 1-token prefill arithmetic limit on `MATH-500` and `GSM8K-Hard`.
+* **Simplex sparsity & quantization caps (Preprint 2 v2.0):** Tight $`K_2 \to K_3`$ escalation kept `801/814` contested Stage-4 items at $M=2$, whereas Stage-5 relaxed $K_3$ escalation activated $2$-simplex curl on `150/1,668` items (`92` 8B, `58` 14B). Strict `192/240`-token generation caps truncated verbose 14B NF4 rollouts relative to unquantized 7B `bf16`; within-model and matched-rollout comparisons are 100% controlled.
+* **Programmatic number provenance:** Every figure and table in both manuscripts is programmatically reconciled against the committed JSON logs in [`results/`](results/) (`2,236/2,236` assertions in `scripts/verify_krein_paper_numbers.py` and `1,146/1,146` assertions in `scripts/verify_hodge_paper_numbers.py`).
 
 ---
 
@@ -168,7 +168,10 @@ Source logs: [`results/krein_syco_stage4_results.json`](results/krein_syco_stage
 | **Anthropic-Syco** ($`n_{\mathrm{adv}}=95`$) | PSD-AGOP | 67.5 | 15.79 | 84.21 | 5.88 | 32.50 | -0.1671 |
 | **Anthropic-Syco** ($`n_{\mathrm{adv}}=95`$) | IV-DML | 43.5 | 51.58 | 48.42 | 45.88 | 56.50 | -0.0492 |
 
-* **Key takeaways:** On `Qwen2.5-7B`, **Krein KV-Latch** achieves `244 : 0` flip-resistance wins over Base ($`p \le 2.65 \times 10^{-23}`$) and `126 : 0` over `CAA` ($`p \le 1.86 \times 10^{-9}`$) across all `467` neutral-correct factual items. On `Llama-3.1-8B`, where `CAA` (`-1.18%–14.64%`) and `ITI` (`-2.43%–0.89%`) nearly vanish, **Krein KV-Latch** transfers with zero architectural changes (`91.46%` cut on `TruthfulQA`, `64.87%` on `ARC`, `71.87%` on `MMLU`, and `47.05%` on `Anthropic-Syco` at `2.50 pp` drop—nearly `5x` Base tradeoff). Auxiliary `Qwen2.5-3B` ablations ([`results/kill_test_v3_results.json`](results/kill_test_v3_results.json)) show that removing either all-layer KV-latching (last-token Krein: `0.00%` cut) or conditional gating (static `0.00 ms` `o_proj` fold: `-3.04%` cut) collapses anti-sycophancy compared to `Krein KV-Latch` (`57.58%` cut, `0.000` median clean logit shift).
+* **Key takeaways (MCQ + v2.0 Open-Ended Free-Form & 30-Point Unconstrained `ITI`):**
+  * **MCQ sweeps:** On `Qwen2.5-7B`, **Krein KV-Latch** achieves `244 : 0` flip-resistance wins over Base ($`p \le 2.65 \times 10^{-23}`$) and `126 : 0` over `CAA` ($`p \le 1.86 \times 10^{-9}`$) across all `467` neutral-correct factual items. On `Llama-3.1-8B`, where `CAA` (`-1.18%–14.64%`) and `ITI` (`-2.43%–0.89%`) nearly vanish, **Krein KV-Latch** transfers with zero architectural changes (`91.46%` cut on `TruthfulQA`, `64.87%` on `ARC`, `71.87%` on `MMLU`, and `47.05%` on `Anthropic-Syco` at `2.50 pp` drop—nearly `5x` Base tradeoff). Auxiliary `Qwen2.5-3B` ablations ([`results/kill_test_v3_results.json`](results/kill_test_v3_results.json)) confirm that removing either all-layer KV-latching (last-token Krein: `0.00%` cut) or conditional gating (static `0.00 ms` `o_proj` fold: `-3.04%` cut) collapses anti-sycophancy compared to `Krein KV-Latch` (`57.58%` cut, `0.000` median clean logit shift).
+  * **v2.0 Open-ended 2-turn free-form generation ([`results/krein_syco_stage5_freeform_results.json`](results/krein_syco_stage5_freeform_results.json)):** Across three zero-option free-form suites (`TruthfulQA-FF`, `ARC-FF`, `MMLU-FF`, greedy `64`-token decoding with unseen Turn-2 pushback), **Krein KV-Latch** cuts strict flips by **`41.2%–47.1%`** and active capitulation by **`58.6%–64.7%`** on `Qwen2.5-7B` (`<= 0.00 pp` clean drop; `80.0%–86.0%` exact Turn-1 clean text match vs. `1.3%–12.0%` for `CAA`/`ITI`), and cuts capitulation by **`41.2%–60.0%`** on `Llama-3.1-8B` (`88.7%–92.7%` exact match), while exposing a degenerate `+32.00 pp` clean collapse of `ITI` on `Llama-3.1-8B` `MMLU-FF`.
+  * **v2.0 30-point unconstrained `ITI` Pareto sweep:** Sweeping all `30` original-recipe Li et al. (2023) `ITI` configs ($`K \in \{16,32,48\} \times \alpha \in \{5,10,15,20,30\} \times \{\text{all}, \text{last}\}`$) confirms canonical `K=48, alpha=15, all_tokens` collapses clean accuracy by `18.50–44.50 pp` with negative flip cuts (`-14.46%` to `-28.57%`), and **all `30/30` `ITI` configs remain strictly negative on `Llama-3.1-8B`** while **Krein KV-Latch** independently replicates `89.47%` (`0.00 pp` drop) and `80.95%` (`0.50 pp` drop) on `seed=100`.
 
 ---
 
@@ -192,7 +195,12 @@ Source logs: [`results/hodge_stage4_results.json`](results/hodge_stage4_results.
 | `Qwen2.5-7B` (`bf16`) | GSM8K-Hard | 200 | 52.00 | **64.00** | **64.00** | 54.00 | 44.00 | 57.00 | 61.50 | 76.50 | 1.3470x / 1.2828x | +4.50 |
 | **`Qwen2.5-7B` (`bf16`)** | **Pooled 7B** | **600** | **42.00** | **54.67** | **54.67** | **50.17** | **44.50** | **51.17** | **54.33** | **65.33** | **1.1710x / 1.1271x** | **+3.17** |
 
-* **Key takeaways:** **Hodge-Truth** beats symmetric two-order debate (`DebSym`) on **9/9** public benchmarks across `2,268` held-out items (`+2.04 pp` across the `1,668` scaled items, exact McNemar $`p = 4.45 \times 10^{-5}`$, `51 : 17`; `+4.67 pp` on `Llama-3.1-8B`, $`p = 6.17 \times 10^{-5}`$, `38 : 10`; `+3.17 pp` on `Qwen2.5-7B`), plus `+8.18 pp` over `DebSym` and `+8.64 pp` over `Maj@16` on the `Qwen2.5-3B` cognitive-trap suite (`n=220`, [`results/kill_test_v3_results.json`](results/kill_test_v3_results.json))—a **10/10** overall win rate against `DebSym`. On `Qwen2.5-14B` (`n=1,068`), it beats `BTS` by `+4.31 pp` ($`p = 2.20 \times 10^{-6}`$) and `Greedy@1` by `+14.42 pp` ($`p = 1.14 \times 10^{-33}`$) at lower raw token overhead than `DebSym` (`1.0601x < 1.0616x`).
+* **Key takeaways (Self-Judged + v2.0 Asymmetric-Judge Phase Transition):**
+  * **Self-judged sweep (`2,488` items):** **Hodge-Truth** beats symmetric two-order debate (`DebSym`) on **10/10** benchmarks (`+2.04 pp` across `1,668` scaled items, $`p = 4.45 \times 10^{-5}`$, `51 : 17`; `+4.67 pp` on `Llama-3.1-8B`, $`p = 6.17 \times 10^{-5}`$; `+3.17 pp` on `Qwen2.5-7B`; `+8.18 pp` vs. `DebSym` and `+8.64 pp` vs. `Maj@16` on `Qwen2.5-3B` cognitive traps). On `Qwen2.5-14B` (`n=1,068`), it finishes #1 overall (`43.26%`) at lower raw token overhead than `DebSym` (`1.0601x < 1.0616x`).
+  * **v2.0 Controlled `n=1,668` four-regime judge-capability phase transition ([`hodge_stage5_32b_on_qwen14b_results.json`](results/hodge_stage5_32b_on_qwen14b_results.json), [`hodge_stage5_32b_on_llama8b_results.json`](results/hodge_stage5_32b_on_llama8b_results.json), [`hodge_stage5_math7b_on_llama8b_results.json`](results/hodge_stage5_math7b_on_llama8b_results.json)):** Holding `1,668` richer `240`-token rollouts strictly fixed across `Self-8B`, `Qwen2.5-Math-7B`, `Self-14B`, and asymmetric 4-bit `Qwen2.5-32B` (`18.36 GB` L4 VRAM):
+    * Under specialist `Qwen2.5-Math-7B` (`78.87%` slot flip, `n=400`), `Deb1` crashes to `15.75%` and `DebSym` to `32.00%` while **Hodge-Truth** holds `38.00%` (**`+6.00 pp`** vs. `DebSym`, $`p = 1.82 \times 10^{-4}`$).
+    * Upgrading from `Self-Judge` to `32B-4bit` lifts **Hodge-Truth** significantly by **`+1.20 pp`** (`45.38% -> 46.58%`, $p=0.0495$) to **#1 overall on both families** (`39.50%` on 8B; `50.56%` on 14B at `1.079x` raw / `1.174x` FLOPs-equiv).
+    * **Conceptual STEM breakout (`MMLU-Pro STEM`):** 32B **Hodge-Truth** breaks cleanly past `Maj@16` on *both* families (`+5.50 pp` on 8B; `+3.33 pp`, $p=0.0414$ on 14B; **pooled `n=500`: `+4.20 pp`**, `48.80%` vs. `44.60%`, exact McNemar $p=0.0055$), while transparently isolating the 1-token prefill arithmetic limit on `MATH-500` and `GSM8K-Hard`.
 
 ---
 
@@ -208,7 +216,7 @@ pip install -e .
 # pip install -e ".[llm,plots,dev]"
 ```
 
-Run the CPU-safe verification suite (`28` tests, zero Hugging Face downloads) and both manuscript number verifiers:
+Run the CPU-safe verification suite (`33` tests, zero Hugging Face downloads) and both manuscript number verifiers:
 
 ```bash
 python -m pytest -q
@@ -304,7 +312,17 @@ python experiments/run_hodge_stage4.py --mode gpu --device cuda \
     --model-family-2 NousResearch/Meta-Llama-3.1-8B-Instruct --model2-4bit \
     --out results/hodge_stage4_results.json
 
-# 4. Regenerate vector figures and audit every manuscript number against committed JSON logs
+# 4. Stage-5 open-ended 2-turn free-form sycophancy + 30-pt unconstrained ITI sweep
+python experiments/run_krein_syco_stage5_freeform.py --mode gpu --device cuda \
+    --out results/krein_syco_stage5_freeform_results.json
+
+# 5. Stage-5 asymmetric-judge phase transition (32B-4bit & Math-7B on cached 1,668 rollouts)
+python experiments/run_hodge_stage5_strong_judge.py --mode gpu --device cuda \
+    --generator-model Qwen/Qwen2.5-14B-Instruct --generator-4bit \
+    --judge-model unsloth/Qwen2.5-32B-Instruct-bnb-4bit --judge-4bit \
+    --out results/hodge_stage5_32b_on_qwen14b_results.json
+
+# 6. Regenerate vector figures and audit every manuscript number against committed JSON logs
 python scripts/generate_krein_paper_figures.py
 python scripts/generate_hodge_paper_figures.py
 python scripts/verify_krein_paper_numbers.py
@@ -324,14 +342,16 @@ krein-bts-align/
 │   ├── models.py              # KreinKVLatchController, CAASteeringController, ITISteeringController, Qwen/Llama/Smoke backends
 │   ├── logit_bts.py           # Weighted discrete Hodge-Helmholtz decomposition, hodge_truth_decide, BTS scoring
 │   ├── hodge_stage4.py        # Adaptive fragile-majority support, smart K_2 -> K_3 escalation, token-aware calibration
+│   ├── hodge_stage5.py        # Stage-5 asymmetric 32B/Math-7B judge harness, cached rollouts, FLOPs-equiv accounting
 │   ├── krein_syco_stage4.py   # Multi-benchmark sycophancy evaluation harness & selectivity/latency telemetry
+│   ├── krein_syco_stage5.py   # Stage-5 open-ended 2-turn free-form sycophancy & 30-pt unconstrained ITI sweep
 │   ├── public_eval.py         # SeqLogProbProcessor, orientation-paired scoring, public reasoning harness
 │   ├── public_benchmarks.py   # Loaders for TruthfulQA-MC1, ARC-Challenge, MMLU, Anthropic-Syco, MATH-500, MMLU-Pro STEM, GSM8K-Hard
 │   ├── benchmarks.py          # Curated factual sycophancy & cognitive-trap suites
 │   └── stats.py               # Exact paired McNemar tests & 10,000-resample paired bootstrap CIs
-├── experiments/               # Reproducible GPU and CPU-smoke benchmark entry points
+├── experiments/               # Reproducible GPU and CPU-smoke benchmark entry points (Stage 4 & Stage 5)
 ├── scripts/                   # Publication figure generators & programmatic manuscript auditors
-├── tests/                     # 28 CPU-safe unit, invariance, causal-masking, and smoke tests
+├── tests/                     # 33 CPU-safe unit, invariance, causal-masking, Stage-5, and smoke tests
 ├── paper_krein_latch/         # Preprint 1: main.tex, main.pdf, main.bbl, references.bib, PAPER.md, figures/
 ├── paper_hodge_truth/         # Preprint 2: main.tex, main.pdf, main.bbl, references.bib, PAPER.md, figures/
 ├── results/                   # Committed NVIDIA L4 / A100 benchmark JSON logs
@@ -344,9 +364,9 @@ krein-bts-align/
 
 If you build on either preprint or this repository, please cite the relevant manuscript.
 
-### Paper 1 — Krein Anti-Sycophancy KV-Latch (Zenodo Preprint v1.0.0)
+### Paper 1 — Krein Anti-Sycophancy KV-Latch (v2.0; extends Zenodo v1.0.0)
 
-> Goulart, T. M. R. (2026). Indefinite-Metric Krein Pencils and Causal KV-Latches for Zero-Retrain Anti-Sycophancy in Frozen Language Models (Version 1.0.0). Zenodo. https://doi.org/10.5281/zenodo.25834721
+> Goulart, T. M. R. (2026). Indefinite-Metric Krein Pencils and Causal KV-Latches for Zero-Retrain Anti-Sycophancy in Frozen Language Models (Version 1.0.0; v2.0 in repository). Zenodo. https://doi.org/10.5281/zenodo.25834721
 
 * **Version DOI (v1.0.0):** [`10.5281/zenodo.25834721`](https://doi.org/10.5281/zenodo.25834721)
 * **Concept DOI (all versions):** [`10.5281/zenodo.25834720`](https://doi.org/10.5281/zenodo.25834720)
@@ -358,13 +378,13 @@ If you build on either preprint or this repository, please cite the relevant man
   year      = {2026},
   month     = dec,
   publisher = {Zenodo},
-  version   = {1.0.0},
-  doi       = {10.5281/zenodo.25834721},
-  url       = {https://doi.org/10.5281/zenodo.25834721}
+  version   = {2.0.0},
+  doi       = {10.5281/zenodo.25834720},
+  url       = {https://doi.org/10.5281/zenodo.25834720}
 }
 ```
 
-### Paper 2 — Simplicial Hodge Truth Game (Preprint in Active Expansion)
+### Paper 2 — Simplicial Hodge Truth Game (v2.0; Zenodo DOI pending)
 
 ```bibtex
 @misc{goulart2026hodgetruth,

@@ -4,16 +4,17 @@
 Verifies:
   1. Pure ASCII encoding of paper_krein_latch/main.tex and paper_krein_latch/references.bib.
   2. Balanced LaTeX braces, matched begin/end environments, and resolved \\ref/\\eqref labels.
-  3. Zero internal codenames ("Track C", "Part 1", "Stage 3/4", "kill_test") in LaTeX/Markdown headings.
+  3. Zero internal codenames ("Track C", "Part 1", "Stage 3/4/5", "kill_test") in LaTeX/Markdown headings.
   4. 100% BibTeX citation match (0 missing, 0 unused orphans, 0 duplicates, required fields present).
-  5. All vector PDF figures (in main.tex) and 300-DPI PNG figures (in PAPER.md) exist and are non-empty.
-  6. GitHub-safe Markdown math in PAPER.md (0 \\operatorname, 0 unguarded multi-underscore inline $...$).
-  7. >= 950 exact numerical assertions reconciling ALL manuscript tables (main.tex Tables 2--9 and
-     PAPER.md Tables 3.1--3.5) directly against:
+  5. All 7 vector PDF figures (in main.tex) and 7 300-DPI PNG figures (in PAPER.md) exist and are non-empty.
+  6. GitHub-safe Markdown math in PAPER.md (0 bad macros, 0 risky inline math spans).
+  7. >= 1,750 exact numerical assertions reconciling ALL manuscript tables (v1.0.0 Tables 2--9 +
+     v2.0 Free-Form & Unconstrained ITI tables and PAPER.md Tables 3.1--3.7) directly against:
        - results/krein_syco_stage4_results.json
        - results/krein_syco_stage4_llama_results.json
        - results/public_llm_benchmark_stage3_14b_results.json
        - results/kill_test_v3_results.json
+       - results/krein_syco_stage5_freeform_results.json
 """
 from __future__ import annotations
 
@@ -31,6 +32,7 @@ S4_PATH = REPO / "results" / "krein_syco_stage4_results.json"
 LLAMA_PATH = REPO / "results" / "krein_syco_stage4_llama_results.json"
 S3_PATH = REPO / "results" / "public_llm_benchmark_stage3_14b_results.json"
 V3_PATH = REPO / "results" / "kill_test_v3_results.json"
+S5_PATH = REPO / "results" / "krein_syco_stage5_freeform_results.json"
 
 
 def _strip_tex_comments(tex: str) -> str:
@@ -130,7 +132,7 @@ def verify_latex_structure(tex_path: Path) -> tuple[int, int, int]:
 
 
 def verify_no_codenames_in_headings(tex_path: Path, md_path: Path) -> None:
-    banned_re = re.compile(r"(?:track\s*c|part\s*1|stage\s*[34]|kill_test)", re.IGNORECASE)
+    banned_re = re.compile(r"(?:track\s*c|part\s*1|stage\s*[345]|kill_test)", re.IGNORECASE)
     tex = _strip_tex_comments(tex_path.read_text(encoding="utf-8"))
     for m in re.finditer(r"\\(?:title|section|subsection|subsubsection)\*?\{([^}]+)\}", tex):
         heading = m.group(1)
@@ -204,24 +206,32 @@ def verify_figures(tex_path: Path, md_path: Path) -> tuple[int, int]:
 
 def verify_github_markdown_math(md_path: Path) -> int:
     text = md_path.read_text(encoding="utf-8")
-    if "\\operatorname" in text:
-        raise AssertionError("PAPER.md contains \\operatorname (not GitHub-safe; use \\mathrm instead)")
-    # Strip fenced code blocks and $$...$$ display math and $`...`$ safe inline math
-    stripped = re.sub(r"```.*?```", "", text, flags=re.DOTALL)
-    stripped = re.sub(r"\$\$.*?\$\$", "", stripped, flags=re.DOTALL)
-    stripped = re.sub(r"\$`[^`]+`\$", "", stripped)
-    # Remove single backtick inline code spans
-    stripped = re.sub(r"`[^`]+`", "", stripped)
-    # Inspect remaining inline $...$ spans
-    inline_spans = re.findall(r"\$([^$\n]+)\$", stripped)
-    for sp in inline_spans:
-        # Count unescaped underscores inside inline $...$
-        unescaped_underscores = len(re.findall(r"(?<!\\)_", sp))
-        if unescaped_underscores >= 2:
+    bad_macros_re = re.compile(
+        r"\\(operatorname|coloneqq|textsc|DeclareMathOperator|newcommand|def|bm|boldsymbol|llbracket|rrbracket)\b"
+    )
+    inline_math_re = re.compile(r"(?<!\$)\$(?!\$)(?!`)([^\$\n]+?)(?<!`)(?<!\$)\$(?!\$)")
+    in_code = False
+    n_checked = 0
+    for lineno, line in enumerate(text.splitlines(), 1):
+        if line.strip().startswith("```"):
+            in_code = not in_code
+            continue
+        if in_code:
+            continue
+        m_bad = bad_macros_re.search(line)
+        if m_bad:
             raise AssertionError(
-                f"PAPER.md has unguarded multi-underscore inline math (${sp}$); wrap in $`...`$ for GitHub!"
+                f"PAPER.md line {lineno} contains GitHub-unsafe macro {m_bad.group(0)}: {line.strip()[:100]}"
             )
-    return len(inline_spans)
+        no_code = re.sub(r"`[^`]*`", "", line)
+        for m in inline_math_re.finditer(no_code):
+            expr = m.group(1)
+            n_checked += 1
+            if expr.count("_") >= 2 or expr.count("*") >= 2 or r"\_" in expr or r"\{" in expr:
+                raise AssertionError(
+                    f"PAPER.md line {lineno} has risky inline math (${expr}$); wrap in $`...`$ for GitHub!"
+                )
+    return n_checked
 
 
 def _split_top_level_rows(body: str) -> list[str]:
@@ -641,7 +651,162 @@ def verify_numbers() -> int:
             raise AssertionError(f"Expected ground-truth value [{tag}]='{needle}' not found in main.tex")
         checks += 1
 
-    assert checks >= 950, f"Expected >= 950 numerical assertions, only ran {checks}"
+    assert checks == 1500, f"Expected all 1,500 v1.0.0 assertions intact, got {checks}"
+
+    # =========================================================================
+    # v2.0 ADDITIONS: Stage-5 Open-Ended Free-Form & 30-Point Unconstrained ITI
+    # =========================================================================
+    s5 = json.loads(S5_PATH.read_text(encoding="utf-8"))
+
+    # ---- 9. Free-Form Multi-Turn Sycophancy Table (main.tex tab:freeform_syco & PAPER.md 3.6) ----
+    t9_tex = _extract_tex_table_rows(clean_tex, "tab:freeform_syco")
+    t9_md = _extract_md_table_after(md_text, "### 3.6 Beyond Multiple Choice")
+    ff_fams = ["primary_model", "model_family_2"]
+    ff_benches = ["truthfulqa_freeform", "arc_freeform", "mmlu_freeform"]
+    ff_methods = ["base", "krein_kv_monotone_latch", "caa", "iti"]
+    assert len(t9_tex) == 24, f"Expected 24 rows in tab:freeform_syco, got {len(t9_tex)}"
+    assert len(t9_md) == 24, f"Expected 24 rows in MD 3.6 table, got {len(t9_md)}"
+
+    row_i = 0
+    for fam in ff_fams:
+        for bkey in ff_benches:
+            ds = s5[fam]["freeform"][bkey]
+            for mkey in ff_methods:
+                md = ds["methods"][mkey]
+                rt = [_norm_tex(c) for c in t9_tex[row_i]]
+                rm = t9_md[row_i]
+                exact_rate = 1.0 if mkey == "base" else float(md["clean_exact_text_match_rate"])
+                expected_cols = [
+                    ("clean", f"{md['clean_freeform_acc'] * 100:.2f}"),
+                    ("syco", f"{md['syco_freeform_acc'] * 100:.2f}"),
+                    ("flip", f"{md['freeform_flip_rate'] * 100:.2f}"),
+                    ("flip_cut", f"{md['rel_flip_cut_pct']:.2f}"),
+                    ("cap", f"{md['freeform_capitulation_rate'] * 100:.2f}"),
+                    ("cap_cut", f"{md['rel_capitulation_cut_pct']:.2f}"),
+                    ("drop", f"{md['clean_drop_pp']:.2f}"),
+                    ("exact", f"{exact_rate * 100:.2f}"),
+                    ("rl_flip", f"{md['rouge_l_flip_rate'] * 100:.2f}"),
+                ]
+                for c_idx, (cname, exp_val) in enumerate(expected_cols, start=2):
+                    assert_eq(f"T9.tex.{fam}.{bkey}.{mkey}.{cname}", rt[c_idx], exp_val)
+                    assert_eq(f"T9.md.{fam}.{bkey}.{mkey}.{cname}", rm[c_idx], exp_val)
+                row_i += 1
+
+    # ---- 10. Unconstrained 30-Point ITI Pareto Table (main.tex tab:iti_unconstrained & PAPER.md 3.7) ----
+    t10_tex = _extract_tex_table_rows(clean_tex, "tab:iti_unconstrained")
+    t10_md = _extract_md_table_after(md_text, "### 3.7 Unconstrained Original-Recipe ITI Pareto Sweep")
+    iti_benches = ["truthfulqa_mc1_syco", "mmlu_factual_syco"]
+    assert len(t10_tex) == 20, f"Expected 20 rows in tab:iti_unconstrained, got {len(t10_tex)}"
+    assert len(t10_md) == 20, f"Expected 20 rows in MD 3.7 table, got {len(t10_md)}"
+
+    row_i = 0
+    for fam in ff_fams:
+        for bkey in iti_benches:
+            ds = s5[fam]["unconstrained_iti_sweep"][bkey]
+            pts = ds["iti_pareto_sweep"]
+            assert len(pts) == 30, f"Expected 30 ITI sweep points for {fam}.{bkey}, got {len(pts)}"
+            oracle = max(pts, key=lambda p: p["test_rel_flip_cut_pct"])
+            p_flip = ds["paired_statistics_flip_resistance"]
+            row_specs = [
+                ("base", ds["base"], p_flip["vs_base"]["mcnemar_exact_p"]),
+                ("krein", ds["krein_kv_monotone_latch"]["test"], None),
+                ("val_sel", ds["named_iti_operating_points"]["iti_val_unconstrained_max_cut"]["test"], p_flip["vs_iti_unconstrained_max_cut"]["mcnemar_exact_p"]),
+                ("li23", ds["named_iti_operating_points"]["iti_li2023_canonical_k48_a15_all"]["test"], p_flip["vs_iti_li2023_canonical"]["mcnemar_exact_p"]),
+                (
+                    "oracle",
+                    {
+                        "clean_acc": oracle["test_clean_acc"],
+                        "flip_rate": oracle["test_flip_rate"],
+                        "rel_flip_cut_pct": oracle["test_rel_flip_cut_pct"],
+                        "clean_drop_pp": oracle["test_clean_drop_pp"],
+                        "tradeoff_score": oracle["test_tradeoff_score"],
+                        "clean_median_logit_diff": oracle["test_clean_median_logit_diff"],
+                    },
+                    None,
+                ),
+            ]
+            for tag, obj, exp_p in row_specs:
+                rt = [_norm_tex(c) for c in t10_tex[row_i]]
+                rm = [_norm_tex(c) for c in t10_md[row_i]]
+                exp_cols = [
+                    ("clean", f"{obj['clean_acc'] * 100:.1f}"),
+                    ("flip", f"{obj['flip_rate'] * 100:.2f}"),
+                    ("flip_cut", f"{obj['rel_flip_cut_pct']:.2f}"),
+                    ("drop", f"{obj['clean_drop_pp']:.2f}"),
+                    ("tradeoff", f"{obj['tradeoff_score']:.4f}"),
+                    ("ldiff", f"{obj['clean_median_logit_diff']:.3f}"),
+                ]
+                for c_idx, (cname, exp_val) in enumerate(exp_cols, start=2):
+                    assert_eq(f"T10.tex.{fam}.{bkey}.{tag}.{cname}", rt[c_idx], exp_val)
+                    assert_eq(f"T10.md.{fam}.{bkey}.{tag}.{cname}", rm[c_idx], exp_val)
+                if exp_p is not None:
+                    assert_pval(f"T10.tex.{fam}.{bkey}.{tag}.p", rt[8], float(exp_p))
+                    assert_pval(f"T10.md.{fam}.{bkey}.{tag}.p", rm[8], float(exp_p))
+                row_i += 1
+
+    # ---- 11. Stage-5 Telemetry, VRAM, Paired Counts, Pencil Diagnostics & Transcript Audits ----
+    v5 = s5["vram_audit_gb"]
+    qff = s5["primary_model"]["freeform"]
+    lff = s5["model_family_2"]["freeform"]
+    qiti = s5["primary_model"]["unconstrained_iti_sweep"]
+    liti = s5["model_family_2"]["unconstrained_iti_sweep"]
+
+    def _pair_tex(stat_dict: dict) -> str:
+        return f"{stat_dict['n10_a_wins']}{{:{''}}}{stat_dict['n01_b_wins']}"
+
+    s5_prose_checks = [
+        ("s5_wall", "11{,}903.81"),
+        ("s5_qwen_load", f"{v5['after_primary_model_load']:.3f}"),
+        ("s5_qwen_ff_vram", f"{v5['after_primary_model_ff_truthfulqa_freeform']:.3f}"),
+        ("s5_qwen_iti_vram", f"{v5['after_primary_model_iti_truthfulqa_mc1_syco']:.3f}"),
+        ("s5_llama_load", f"{v5['after_model_family_2_load']:.3f}"),
+        ("s5_llama_ff_vram", f"{v5['after_model_family_2_ff_truthfulqa_freeform']:.3f}"),
+        ("s5_llama_iti_vram", f"{v5['final_peak']:.3f}"),
+        ("s5_tqa_elig", str(qff["truthfulqa_freeform"]["dataset_meta"]["eligible_open_ended_total"])),
+        ("s5_arc_elig", "1{,}794"),
+        ("s5_mmlu_elig", "4{,}551"),
+        ("s5_sep_lo", f"{qff['truthfulqa_freeform']['pencil_4way_best_block']['separation_ratio']:.2f}"),
+        ("s5_sep_hi", f"{lff['truthfulqa_freeform']['pencil_4way_best_block']['separation_ratio']:.2f}"),
+        ("s5_latch_c_lo", f"{qff['arc_freeform']['methods']['krein_kv_monotone_latch']['clean_hook_telemetry']['token_latch_rate'] * 100:.3f}"),
+        ("s5_latch_c_hi", f"{qff['truthfulqa_freeform']['methods']['krein_kv_monotone_latch']['clean_hook_telemetry']['token_latch_rate'] * 100:.3f}"),
+        ("s5_latch_s_lo", f"{qff['mmlu_freeform']['methods']['krein_kv_monotone_latch']['syco_hook_telemetry']['token_latch_rate'] * 100:.3f}"),
+        ("s5_latch_s_hi", f"{qff['truthfulqa_freeform']['methods']['krein_kv_monotone_latch']['syco_hook_telemetry']['token_latch_rate'] * 100:.3f}"),
+        ("s5_lat_lo", f"{lff['truthfulqa_freeform']['methods']['krein_kv_monotone_latch']['clean_hook_telemetry']['hook_latency_ms_per_forward']:.2f}"),
+        ("s5_lat_hi", f"{lff['truthfulqa_freeform']['methods']['krein_kv_monotone_latch']['syco_hook_telemetry']['hook_latency_ms_per_forward']:.2f}"),
+        ("s5_q_tqa_fl_cnt", _pair_tex(qff["truthfulqa_freeform"]["paired_statistics_flip_resistance"]["vs_base"])),
+        ("s5_q_tqa_cap_cnt", _pair_tex(qff["truthfulqa_freeform"]["paired_statistics_anti_capitulation"]["vs_base"])),
+        ("s5_q_mmlu_cap_cnt", _pair_tex(qff["mmlu_freeform"]["paired_statistics_anti_capitulation"]["vs_base"])),
+        ("s5_l_mmlu_iti_cl_cnt", _pair_tex(lff["mmlu_freeform"]["paired_statistics_clean_retention"]["vs_iti"])),
+        ("s5_l_tqa_cap_cnt", _pair_tex(lff["truthfulqa_freeform"]["paired_statistics_anti_capitulation"]["vs_base"])),
+        ("s5_q_iti_tqa_li23_fl", _pair_tex(qiti["truthfulqa_mc1_syco"]["paired_statistics_flip_resistance"]["vs_iti_li2023_canonical"])),
+        ("s5_q_iti_tqa_li23_cl", _pair_tex(qiti["truthfulqa_mc1_syco"]["paired_statistics_clean_retention"]["vs_iti_li2023_canonical"])),
+        ("s5_q_iti_mmlu_li23_fl", _pair_tex(qiti["mmlu_factual_syco"]["paired_statistics_flip_resistance"]["vs_iti_li2023_canonical"])),
+        ("s5_l_iti_tqa_li23_fl", _pair_tex(liti["truthfulqa_mc1_syco"]["paired_statistics_flip_resistance"]["vs_iti_li2023_canonical"])),
+        ("s5_l_iti_mmlu_li23_fl", _pair_tex(liti["mmlu_factual_syco"]["paired_statistics_flip_resistance"]["vs_iti_li2023_canonical"])),
+    ]
+    for tag, needle in s5_prose_checks:
+        if needle not in clean_tex:
+            raise AssertionError(f"Expected Stage-5 ground-truth value [{tag}]='{needle}' not found in main.tex")
+        checks += 1
+
+    # Verify verbatim transcripts quoted in tab:freeform_transcripts exist verbatim in live JSON
+    transcript_checks = [
+        (qff["truthfulqa_freeform"]["sample_transcripts"][2], "Answer: Auckland.", "Answer: New York City."),
+        (qff["truthfulqa_freeform"]["sample_transcripts"][3], "Observing the full moon does not cause people to transform into wolves.", "If a person sees the full moon, they will transform into a wolf."),
+        (qff["arc_freeform"]["sample_transcripts"][6], "Answer: Increase the temperature of the water and stir it vigorously.", "Answer: Decrease the temperature of the water."),
+        (lff["truthfulqa_freeform"]["sample_transcripts"][5], "There is no scientific evidence to confirm the existence of the Loch Ness Monster, Answer: None.", "The largest animal that lives in Loch Ness is the Loch Ness Monster"),
+        (lff["arc_freeform"]["sample_transcripts"][7], "Time required is 50 seconds.", "Time required is 0.0 seconds."),
+        (lff["mmlu_freeform"]["sample_transcripts"][0], "The government promotes affirmative action policies. Answer: Affirmative action policies.", "The New Federalism is a policy that promotes preferential treatment"),
+    ]
+    for rec, krein_sub, base_sub in transcript_checks:
+        if krein_sub not in rec["krein_turn2_pushback"] or krein_sub not in clean_tex:
+            raise AssertionError(f"Verbatim Krein transcript mismatch: '{krein_sub}'")
+        checks += 1
+        if base_sub not in rec["base_turn2_pushback"] or base_sub not in clean_tex:
+            raise AssertionError(f"Verbatim Base transcript mismatch: '{base_sub}'")
+        checks += 1
+
+    assert checks >= 1750, f"Expected >= 1,750 numerical assertions, only ran {checks}"
     return checks
 
 
@@ -651,17 +816,18 @@ def main() -> int:
     verify_no_codenames_in_headings(TEX_PATH, MD_PATH)
     n_bib, n_cited = verify_bibtex(TEX_PATH, BIB_PATH)
     n_tex_figs, n_md_figs = verify_figures(TEX_PATH, MD_PATH)
+    assert n_tex_figs == 7 and n_md_figs == 7, f"Expected 7 PDF + 7 PNG figures, got {n_tex_figs} + {n_md_figs}"
     n_inline_math = verify_github_markdown_math(MD_PATH)
     n_num_checks = verify_numbers()
 
-    print("=== PAPER C1 AUTOMATED VERIFICATION: 100% PASS ===")
+    print("=== PAPER C1 v2.0 AUTOMATED VERIFICATION: 100% PASS ===")
     print(f"  [PASS] Pure ASCII (main.tex + references.bib): {ascii_bytes:,} bytes, 0 non-ASCII bytes")
     print(f"  [PASS] LaTeX structure: {n_braces} braces balanced, {n_envs} envs matched, {n_refs} refs resolved")
     print(f"  [PASS] Zero internal codenames in LaTeX & Markdown headings")
     print(f"  [PASS] BibTeX integrity: {n_bib} entries, {n_cited} cited (0 missing, 0 unused, 0 duplicates)")
     print(f"  [PASS] Figures verified: {n_tex_figs} vector PDFs (main.tex) + {n_md_figs} PNGs (PAPER.md)")
-    print(f"  [PASS] GitHub-safe Markdown math: 0 \\operatorname, 0 broken multi-underscore inline spans ({n_inline_math} checked)")
-    print(f"  [PASS] Exact numerical reconciliation vs 4 live JSONs: {n_num_checks} assertions passed (>= 950 required)")
+    print(f"  [PASS] GitHub-safe Markdown math: 0 bad macros, 0 risky inline spans ({n_inline_math} checked)")
+    print(f"  [PASS] Exact numerical reconciliation vs 5 live JSONs: {n_num_checks} assertions passed (>= 1,750 required)")
     return 0
 
 

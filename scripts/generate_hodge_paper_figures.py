@@ -8,12 +8,17 @@ Ground-truth inputs (read-only):
   - results/public_llm_benchmark_14b_math500_results.json
   - results/public_llm_benchmark_results.json
   - results/kill_test_v3_results.json
+  - results/hodge_stage5_32b_on_llama8b_results.json
+  - results/hodge_stage5_math7b_on_llama8b_results.json
+  - results/hodge_stage5_32b_on_qwen14b_results.json
 
 Outputs (paper_hodge_truth/figures/):
   1. fig1_14b_and_llama_main.{pdf,png}
   2. fig2_pareto_accuracy_tokens.{pdf,png}
   3. fig3_minority_recovery_and_curl.{pdf,png}
   4. fig4_cross_scale_7b_8b_14b.{pdf,png}
+  5. fig5_judge_capability_phase_transition.{pdf,png}
+  6. fig6_mmlu_breakout_and_flops_frontier.{pdf,png}
 """
 from __future__ import annotations
 
@@ -608,18 +613,398 @@ def plot_fig4_cross_scale_7b_8b_14b(s4: dict, p7a: dict, p7b: dict, v3: dict, ou
     return _save_fig(fig, out_dir, "fig4_cross_scale_7b_8b_14b")
 
 
+def plot_fig5_judge_capability_phase_transition(
+    s5_8b: dict, s5_m7: dict, s5_14b: dict, out_dir: Path
+) -> list[Path]:
+    """2-panel Judge-Capability Phase Transition across matched rollouts (n=1,668 + n=400 Math-7B)."""
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.4, 5.35), gridspec_kw={"width_ratios": [1.14, 1.0]})
+
+    # --- Panel A: Pooled accuracy across the 5 judge regimes ordered by pairwise judge accuracy ---
+    p8_self = s5_8b["pooled_statistics"]["self_judge_pooled_accuracy"]
+    p8_32b = s5_8b["pooled_statistics"]["strong_judge_pooled_accuracy"]
+    pm7 = s5_m7["pooled_statistics"]["strong_judge_pooled_accuracy"]
+    p14_self = s5_14b["pooled_statistics"]["self_judge_pooled_accuracy"]
+    p14_32b = s5_14b["pooled_statistics"]["strong_judge_pooled_accuracy"]
+
+    # Exact pooled self flip rates computed directly from per-benchmark judge_diagnostics
+    def _pooled_flip(d: dict, subk: str) -> float:
+        tot_p = sum(b[subk]["judge_diagnostics"]["n_pairs_total"] for b in d["benchmarks"].values())
+        tot_f = sum(round(b[subk]["judge_diagnostics"]["order_flip_rate"] * b[subk]["judge_diagnostics"]["n_pairs_total"])
+                    for b in d["benchmarks"].values())
+        return tot_f / tot_p * 100.0
+
+    flip_s8 = _pooled_flip(s5_8b, "self_judge")
+    flip_m7 = s5_m7["pooled_statistics"]["strong_judge_diagnostics"]["order_flip_rate"] * 100.0
+    flip_32_8 = s5_8b["pooled_statistics"]["strong_judge_diagnostics"]["order_flip_rate"] * 100.0
+    flip_s14 = _pooled_flip(s5_14b, "self_judge")
+    flip_32_14 = s5_14b["pooled_statistics"]["strong_judge_diagnostics"]["order_flip_rate"] * 100.0
+
+    pa_s8 = s5_8b["pooled_statistics"]["phase_transition_matched_rollouts"]["self_judge_omega_pair_acc"] * 100.0
+    pa_m7 = s5_m7["pooled_statistics"]["strong_judge_diagnostics"]["omega_pair_acc_gold_vs_wrong"] * 100.0
+    pa_32_8 = s5_8b["pooled_statistics"]["strong_judge_diagnostics"]["omega_pair_acc_gold_vs_wrong"] * 100.0
+    pa_s14 = s5_14b["pooled_statistics"]["phase_transition_matched_rollouts"]["self_judge_omega_pair_acc"] * 100.0
+    pa_32_14 = s5_14b["pooled_statistics"]["strong_judge_diagnostics"]["omega_pair_acc_gold_vs_wrong"] * 100.0
+
+    regimes = [
+        (f"Self-8B\n(n=600)\npAcc {pa_s8:.1f}%\nflip {flip_s8:.1f}%",      p8_self),
+        (f"Math-7B*\n(n=400)\npAcc {pa_m7:.1f}%\nflip {flip_m7:.1f}%!",     pm7),
+        (f"32B on 8B\n(n=600)\npAcc {pa_32_8:.1f}%\nflip {flip_32_8:.1f}%", p8_32b),
+        (f"Self-14B\n(n=1,068)\npAcc {pa_s14:.1f}%\nflip {flip_s14:.1f}%",  p14_self),
+        (f"32B on 14B\n(n=1,068)\npAcc {pa_32_14:.1f}%\nflip {flip_32_14:.1f}%", p14_32b),
+    ]
+    x = np.arange(len(regimes))
+    w = 0.195
+    m_spec = [
+        ("debate_1",    "Debate-1",           "#E69F00"),
+        ("deb_sym",     "DebSym (2-order)",   "#D55E00"),
+        ("maj_at_16",   "Maj@16",             "#009E73"),
+        ("hodge_truth", "Hodge-Truth (Ours)", "#0B5FFF"),
+    ]
+
+    ax1.axvspan(-0.48, 2.48, color="#FFF8F0", alpha=0.55, zorder=0)
+    ax1.axvspan(2.52, 4.48, color="#E8F0FE", alpha=0.42, zorder=0)
+    ax1.axvline(2.5, color="#555555", linestyle="--", linewidth=1.1, alpha=0.75, zorder=2)
+
+    for mi, (mk, ml, mc) in enumerate(m_spec):
+        vals = [r[1][mk] * 100.0 for r in regimes]
+        offs = x + (mi - 1.5) * w
+        ec = "#001E5A" if mk == "hodge_truth" else "#333333"
+        lw = 1.15 if mk == "hodge_truth" else 0.55
+        bars = ax1.bar(offs, vals, width=w * 0.93, color=mc, edgecolor=ec, lw=lw, label=ml, zorder=4)
+        for ri, (rect, v) in enumerate(zip(bars, vals)):
+            if mk in ("hodge_truth", "deb_sym") or (mk == "debate_1" and ri == 1):
+                col_t = "#002B80" if mk == "hodge_truth" else ("#B71C1C" if mk == "debate_1" else "#9E3B00")
+                dx_lbl = 0.03 if mk == "hodge_truth" else (-0.02 if mk == "deb_sym" else 0.0)
+                ax1.text(
+                    rect.get_x() + rect.get_width() / 2.0 + dx_lbl, v + 0.85, f"{v:.1f}",
+                    ha="center", va="bottom", fontsize=7.0,
+                    fontweight="bold" if mk in ("hodge_truth", "debate_1") else "normal",
+                    color=col_t, zorder=10,
+                )
+
+    # Crisp domain callouts in top whitespace
+    ax1.annotate(
+        "78.9% slot flip!\nDeb1 crashes to 15.8%;\nHodge +6.0pp vs DebSym\n(p=1.8e-4)",
+        xy=(1 - 1.5 * w, 17.5), xytext=(0.10, 56.5),
+        fontsize=7.0, fontweight="bold", color="#B71C1C", ha="left", va="center",
+        bbox=dict(boxstyle="round,pad=0.25", facecolor="#FFEBEE", edgecolor="#E57373", alpha=0.95),
+        arrowprops=dict(arrowstyle="->", color="#B71C1C", lw=1.0, connectionstyle="arc3,rad=0.18"),
+        zorder=12,
+    )
+    ax1.text(
+        2.0, 56.5, "32B lifts 8B Hodge\n+2.67pp (p=0.056)\nto #1 (39.5%)",
+        ha="center", va="center", fontsize=7.1, fontweight="bold", color="#004D40",
+        bbox=dict(boxstyle="round,pad=0.24", facecolor="#E0F2F1", edgecolor="#4DB6AC", alpha=0.95),
+        zorder=12,
+    )
+    ax1.text(
+        3.5, 59.5, "Qwen2.5-14B Rollouts (n=1,068)\nSelf Hodge beats DebSym +1.03pp (p=0.035)\n32B Hodge #1 overall (50.6%)",
+        ha="center", va="center", fontsize=7.2, fontweight="bold", color="#0D47A1",
+        bbox=dict(boxstyle="round,pad=0.25", facecolor="#E8F0FE", edgecolor="#90CAF9", alpha=0.96),
+        zorder=12,
+    )
+
+    ax1.set_xticks(x)
+    ax1.set_xticklabels([r[0] for r in regimes], fontsize=7.8)
+    ax1.set_ylim(0.0, 68.5)
+    ax1.set_ylabel("Pooled Held-Out Accuracy (%)")
+    ax1.set_title("(a) Matched-Rollout Accuracy Across 4 Judge Regimes (*Math-7B on Math+GSM8K)")
+    ax1.legend(loc="upper center", bbox_to_anchor=(0.5, 1.15), ncol=4, fontsize=8.0)
+
+    # --- Panel B: Judge Pairwise Accuracy (omega_pair_acc) vs (Hodge - Maj@16) with Self->32B arrows ---
+    ax2.axvspan(77.5, 85.2, color="#E8F5E9", alpha=0.50, zorder=0)
+    ax2.axhline(0.0, color="#222222", linestyle="--", linewidth=1.0, zorder=2)
+    ax2.axvline(77.5, color="#2E7D32", linestyle=":", linewidth=1.0, alpha=0.80, zorder=2)
+
+    bench_markers = {"mmlu_pro_stem": "s", "math500": "o", "gsm8k_hard": "^"}
+    bench_short = {"mmlu_pro_stem": "MMLU", "math500": "MATH", "gsm8k_hard": "GSM8K"}
+
+    # Plot Self->32B trajectory arrows for all 6 matched (gen, benchmark) pairs
+    for d_src, gen_tag, col_self, col_32 in (
+        (s5_8b,  "8B",  "#D55E00", "#0B5FFF"),
+        (s5_14b, "14B", "#7B1FA2", "#00796B"),
+    ):
+        for bn in ("mmlu_pro_stem", "math500", "gsm8k_hard"):
+            sf = d_src["benchmarks"][bn]["self_judge"]
+            st = d_src["benchmarks"][bn]["strong_judge"]
+            x0 = sf["judge_diagnostics"]["omega_pair_acc_gold_vs_wrong"] * 100.0
+            y0 = (sf["test_full"]["hodge_truth"] - sf["test_full"]["maj_at_16"]) * 100.0
+            x1 = st["judge_diagnostics"]["omega_pair_acc_gold_vs_wrong"] * 100.0
+            y1 = (st["test_full"]["hodge_truth"] - st["test_full"]["maj_at_16"]) * 100.0
+            mk = bench_markers[bn]
+
+            ax2.annotate(
+                "", xy=(x1, y1), xytext=(x0, y0),
+                arrowprops=dict(arrowstyle="->", color=col_32, lw=1.35, alpha=0.72, shrinkA=5, shrinkB=6),
+                zorder=5,
+            )
+            ax2.scatter([x0], [y0], c="white", marker=mk, s=74, edgecolors=col_self, linewidths=1.7, zorder=7)
+            ax2.scatter([x1], [y1], c=col_32, marker=mk, s=96, edgecolors="#111111", linewidths=0.85, zorder=9)
+
+    # Also plot Math-7B specialist points (n=400)
+    for bn in ("math500", "gsm8k_hard"):
+        st = s5_m7["benchmarks"][bn]["strong_judge"]
+        xm = st["judge_diagnostics"]["omega_pair_acc_gold_vs_wrong"] * 100.0
+        ym = (st["test_full"]["hodge_truth"] - st["test_full"]["maj_at_16"]) * 100.0
+        ax2.scatter([xm], [ym], c="#CC79A7", marker=bench_markers[bn], s=78, edgecolors="#4A148C", linewidths=0.9, zorder=8)
+
+    # Hand-tuned clean labels for key phase-transition landmarks (zero overlap!)
+    landmarks = [
+        (78.65,  5.50, "8B->32B MMLU\n(+5.50pp)",           (-28,  16), "#002B80", True),
+        (79.17,  3.33, "14B->32B MMLU\n(+3.33pp, p=0.041)", (-36,  -2), "#004D40", True),
+        (73.61,  2.00, "14B Self MMLU (+2.0pp)",            (-16, -18), "#6A1B9A", False),
+        (60.67,  0.00, "8B Self MMLU",                      (-6,  -15), "#BF360C", False),
+        (56.98, -5.00, "8B Self GSM8K (-5.0pp)",            (10,  -14), "#BF360C", False),
+        (61.63,  1.00, "Math-7B GSM8K (+1.0pp)",            (-6,   18), "#6A1B4D", False),
+        (67.44, -2.00, "8B->32B GSM8K",                     (0,    16), "#002B80", False),
+        (73.68, -3.00, "8B->32B MATH",                      (-12, -22), "#002B80", False),
+        (79.09, -1.67, "14B->32B GSM8K\n(-1.67pp)",         (10,  -22), "#004D40", False),
+        (76.92, -0.64, "14B->32B MATH",                     (-44,  -6), "#004D40", False),
+    ]
+    for lx, ly, ltxt, (dx, dy), lcol, bold in landmarks:
+        ha = "right" if dx < 0 else ("center" if dx == 0 else "left")
+        ax2.annotate(
+            ltxt, xy=(lx, ly), xytext=(dx, dy), textcoords="offset points",
+            fontsize=6.7, fontweight="bold" if bold else "normal", color=lcol,
+            ha=ha, va="center",
+            bbox=dict(facecolor="white", edgecolor="none", pad=0.5, alpha=0.86),
+            arrowprops=dict(arrowstyle="-", color="#999999", lw=0.6, shrinkA=0, shrinkB=3),
+            zorder=12,
+        )
+
+    ax2.text(
+        84.6, 8.1, "Breakout Zone\n(pAcc >= 78%,\nConceptual STEM)",
+        ha="right", va="top", fontsize=6.9, fontweight="bold", color="#1B5E20",
+        bbox=dict(boxstyle="round,pad=0.22", facecolor="#E8F5E9", edgecolor="#81C784", alpha=0.95),
+        zorder=11,
+    )
+    ax2.text(
+        84.6, -6.9, "Hollow = Self-Judge | Filled = 32B / Math-7B\nSquares = MMLU-Pro | Circles = MATH | Tri = GSM8K",
+        ha="right", va="bottom", fontsize=6.5, color="#333333",
+        bbox=dict(boxstyle="round,pad=0.22", facecolor="#FAFAFA", edgecolor="#CCCCCC", alpha=0.95),
+        zorder=11,
+    )
+
+    leg_b = [
+        plt.Line2D([0], [0], marker="o", color="w", markerfacecolor="#0B5FFF", markeredgecolor="#111", markersize=7, label="Llama-8B -> 32B Judge"),
+        plt.Line2D([0], [0], marker="o", color="w", markerfacecolor="#00796B", markeredgecolor="#111", markersize=7, label="Qwen-14B -> 32B Judge"),
+        plt.Line2D([0], [0], marker="o", color="w", markerfacecolor="#CC79A7", markeredgecolor="#4A148C", markersize=7, label="Llama-8B -> Math-7B"),
+    ]
+    ax2.legend(handles=leg_b, loc="upper left", fontsize=7.1, framealpha=0.95)
+    ax2.set_xlim(54.5, 85.2)
+    ax2.set_ylim(-7.3, 8.5)
+    ax2.set_xlabel("Judge Pairwise Accuracy on Gold-vs.-Wrong Pairs (%)")
+    ax2.set_ylabel("Hodge-Truth minus Maj@16 (pp)")
+    ax2.set_title("(b) Empirical Phase Transition: Pairwise Accuracy vs. Maj@16 Gain")
+
+    fig.tight_layout()
+    return _save_fig(fig, out_dir, "fig5_judge_capability_phase_transition")
+
+
+def plot_fig6_mmlu_breakout_and_flops_frontier(
+    s5_8b: dict, s5_m7: dict, s5_14b: dict, out_dir: Path
+) -> list[Path]:
+    """2-panel MMLU-Pro STEM Breakout vs. 1-Token Arithmetic Boundary & Dual Compute Accounting."""
+    import sys
+    if str(REPO) not in sys.path:
+        sys.path.insert(0, str(REPO))
+    from krein_bts_align.stats import mcnemar_exact_test, paired_bootstrap_ci
+
+    # Compute exact pooled MMLU-Pro STEM (n=500) stats directly from per-item hits
+    h_mmlu = (
+        s5_8b["benchmarks"]["mmlu_pro_stem"]["strong_judge"]["paired_hits_compact"]["hodge_truth"]
+        + s5_14b["benchmarks"]["mmlu_pro_stem"]["strong_judge"]["paired_hits_compact"]["hodge_truth"]
+    )
+    m_mmlu = (
+        s5_8b["benchmarks"]["mmlu_pro_stem"]["strong_judge"]["paired_hits_compact"]["maj_at_16"]
+        + s5_14b["benchmarks"]["mmlu_pro_stem"]["strong_judge"]["paired_hits_compact"]["maj_at_16"]
+    )
+    d_mmlu = (
+        s5_8b["benchmarks"]["mmlu_pro_stem"]["strong_judge"]["paired_hits_compact"]["deb_sym"]
+        + s5_14b["benchmarks"]["mmlu_pro_stem"]["strong_judge"]["paired_hits_compact"]["deb_sym"]
+    )
+    o_mmlu = (
+        s5_8b["benchmarks"]["mmlu_pro_stem"]["strong_judge"]["paired_hits_compact"]["oracle_at_16"]
+        + s5_14b["benchmarks"]["mmlu_pro_stem"]["strong_judge"]["paired_hits_compact"]["oracle_at_16"]
+    )
+    mc_hm = mcnemar_exact_test(h_mmlu, m_mmlu)
+    bt_hm = paired_bootstrap_ci(h_mmlu, m_mmlu, n_resamples=10_000, seed=2026)
+    mc_dm = mcnemar_exact_test(d_mmlu, m_mmlu)
+    bt_dm = paired_bootstrap_ci(d_mmlu, m_mmlu, n_resamples=10_000, seed=2026)
+    orc_head_500 = (sum(o_mmlu) - sum(m_mmlu)) / len(m_mmlu) * 100.0
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.4, 5.25), gridspec_kw={"width_ratios": [1.18, 1.0]})
+
+    # --- Panel A: Conceptual STEM Breakout vs. 1-Token Prefill Arithmetic Boundary (32B-4bit Judge) ---
+    b8_mm = s5_8b["benchmarks"]["mmlu_pro_stem"]["strong_judge"]
+    b14_mm = s5_14b["benchmarks"]["mmlu_pro_stem"]["strong_judge"]
+    b14_ma = s5_14b["benchmarks"]["math500"]["strong_judge"]
+    b14_gs = s5_14b["benchmarks"]["gsm8k_hard"]["strong_judge"]
+    b8_ma = s5_8b["benchmarks"]["math500"]["strong_judge"]
+    b8_gs = s5_8b["benchmarks"]["gsm8k_hard"]["strong_judge"]
+
+    def _orc_head(sj: dict) -> float:
+        return (sj["test_full"]["oracle_at_16"] - sj["test_full"]["maj_at_16"]) * 100.0
+
+    bar_rows = [
+        ("8B->32B\nMMLU-Pro\n(n=200)",  b8_mm["paired_statistics"]["vs_maj_at_16"],  b8_mm["deb_sym_vs_maj_at_16"],  _orc_head(b8_mm)),
+        ("14B->32B\nMMLU-Pro\n(n=300)", b14_mm["paired_statistics"]["vs_maj_at_16"], b14_mm["deb_sym_vs_maj_at_16"], _orc_head(b14_mm)),
+        ("POOLED\nMMLU-Pro\n(n=500)",   {**mc_hm, **bt_hm},                          {**mc_dm, **bt_dm},             orc_head_500),
+        ("14B->32B\nMATH-500\n(n=468)", b14_ma["paired_statistics"]["vs_maj_at_16"], b14_ma["deb_sym_vs_maj_at_16"], _orc_head(b14_ma)),
+        ("14B->32B\nGSM8K-H\n(n=300)",  b14_gs["paired_statistics"]["vs_maj_at_16"], b14_gs["deb_sym_vs_maj_at_16"], _orc_head(b14_gs)),
+        ("8B->32B\nMATH-500\n(n=200)",  b8_ma["paired_statistics"]["vs_maj_at_16"],  b8_ma["deb_sym_vs_maj_at_16"],  _orc_head(b8_ma)),
+        ("8B->32B\nGSM8K-H\n(n=200)",   b8_gs["paired_statistics"]["vs_maj_at_16"],  b8_gs["deb_sym_vs_maj_at_16"],  _orc_head(b8_gs)),
+    ]
+    xa = np.arange(len(bar_rows))
+    wa = 0.34
+
+    ax1.axvspan(-0.5, 2.5, color="#E8F5E9", alpha=0.50, zorder=0)
+    ax1.axvspan(2.5, 6.5, color="#FFF3E0", alpha=0.45, zorder=0)
+    ax1.axvline(2.5, color="#555555", linestyle="--", linewidth=1.1, alpha=0.8, zorder=2)
+    ax1.axhline(0.0, color="#222222", linewidth=0.95, zorder=3)
+
+    h_diffs = [r[1]["diff_pp"] for r in bar_rows]
+    h_err_lo = [max(0.0, r[1]["diff_pp"] - r[1]["ci95_low_pp"]) for r in bar_rows]
+    h_err_hi = [max(0.0, r[1]["ci95_high_pp"] - r[1]["diff_pp"]) for r in bar_rows]
+    d_diffs = [r[2]["diff_pp"] for r in bar_rows]
+
+    bh = ax1.bar(
+        xa - wa / 2, h_diffs, width=wa, color="#0B5FFF", edgecolor="#001E5A", lw=1.0,
+        yerr=[h_err_lo, h_err_hi], capsize=3.0, error_kw=dict(ecolor="#002266", lw=1.1),
+        label="32B Hodge-Truth minus Maj@16 (95% CI)", zorder=5,
+    )
+    bd = ax1.bar(
+        xa + wa / 2, d_diffs, width=wa, color="#D55E00", edgecolor="#5F1E00", lw=0.75, alpha=0.88,
+        label="32B DebSym minus Maj@16", zorder=4,
+    )
+
+    for i, (r_lbl, st_h, st_d, orc_h) in enumerate(bar_rows):
+        vh = st_h["diff_pp"]
+        pv = st_h["mcnemar_exact_p"]
+        sig_str = "\np=0.0055**" if i == 2 else ("\np=0.041*" if i == 1 else ("\np=0.080" if i == 0 else ""))
+        if vh >= 0:
+            y_pos = st_h["ci95_high_pp"] + 0.45
+            va = "bottom"
+        else:
+            y_pos = st_h["ci95_low_pp"] - 0.45
+            va = "top"
+        ax1.text(
+            xa[i] - wa / 2, y_pos, f"{vh:+.2f}pp{sig_str}",
+            ha="center", va=va, fontsize=6.7, fontweight="bold", color="#002B80",
+            linespacing=1.05, zorder=10,
+        )
+        # Compact Oracle headroom badge near bottom/top
+        y_orc = -9.6 if i < 3 else 11.2
+        ax1.text(
+            xa[i], y_orc, f"Orc\n+{orc_h:.1f}pp",
+            ha="center", va="center", fontsize=6.2, color="#4A148C",
+            bbox=dict(boxstyle="round,pad=0.16", facecolor="#F3E5F5", edgecolor="#CE93D8", lw=0.5),
+            zorder=9,
+        )
+
+    ax1.text(
+        1.0, 17.2, "Conceptual STEM Breakout\nPooled n=500: +4.20pp (p=0.0055)\nHodge > DebSym (+1.20pp)",
+        ha="center", va="top", fontsize=7.3, fontweight="bold", color="#1B5E20",
+        bbox=dict(boxstyle="round,pad=0.25", facecolor="#F1F8E9", edgecolor="#81C784", alpha=0.96),
+        zorder=11,
+    )
+    ax1.text(
+        4.5, 17.2, "1-Token Prefill Arithmetic Boundary\n(14B MATH Oracle headroom only +2.8pp;\nHodge still beats DebSym on 14B)",
+        ha="center", va="top", fontsize=7.1, fontweight="bold", color="#BF360C",
+        bbox=dict(boxstyle="round,pad=0.25", facecolor="#FFF8F0", edgecolor="#FFB74D", alpha=0.96),
+        zorder=11,
+    )
+
+    ax1.set_xticks(xa)
+    ax1.set_xticklabels([r[0] for r in bar_rows], fontsize=7.6)
+    ax1.set_ylim(-12.0, 18.0)
+    ax1.set_ylabel("Paired Accuracy Delta vs. Maj@16 (pp)")
+    ax1.set_title("(a) 32B Judge: MMLU-Pro STEM Breakout vs. 1-Token Arithmetic Limit")
+    ax1.legend(loc="lower right", fontsize=7.3, framealpha=0.95)
+
+    # --- Panel B: Honest Dual Compute Accounting (Raw Tokens vs. Parameter-Weighted FLOPs-Equiv) ---
+    def _kv_flops(d: dict) -> float:
+        mt = sum(b["strong_judge"]["token_accounting"]["maj_total_toks"] for b in d["benchmarks"].values())
+        pr = next(iter(d["benchmarks"].values()))["strong_judge"]["token_accounting"]["judge_to_gen_param_ratio"]
+        hi = sum(b["strong_judge"]["token_accounting"]["hodge_pair_inc_toks"] + b["strong_judge"]["token_accounting"]["hodge_meta_inc_toks"]
+                 for b in d["benchmarks"].values())
+        return 1.0 + pr * hi / mt
+
+    ov14 = s5_14b["pooled_statistics"]["pooled_overhead_ratios"]
+    ov8 = s5_8b["pooled_statistics"]["pooled_overhead_ratios"]
+    ovm7 = s5_m7["pooled_statistics"]["pooled_overhead_ratios"]
+    tk14_mm = b14_mm["token_accounting"]
+    tk8_mm = b8_mm["token_accounting"]
+
+    cost_groups = [
+        ("14B->32B\nMMLU-Pro\n(2.22x P)", tk14_mm["tok_ratio"], tk14_mm["tok_ratio_kv_shared"], tk14_mm["flops_equiv_ratio_hodge_kv_shared"], tk14_mm["flops_equiv_ratio_hodge"]),
+        ("14B->32B\nPooled\n(2.22x P)",   ov14["hodge_tok_ratio"], ov14["hodge_tok_ratio_kv_shared"], _kv_flops(s5_14b), ov14["hodge_flops_equiv_ratio"]),
+        ("8B->Math7B\nPooled\n(0.95x P)", ovm7["hodge_tok_ratio"], ovm7["hodge_tok_ratio_kv_shared"], _kv_flops(s5_m7), ovm7["hodge_flops_equiv_ratio"]),
+        ("8B->32B\nMMLU-Pro\n(4.08x P)",  tk8_mm["tok_ratio"], tk8_mm["tok_ratio_kv_shared"], tk8_mm["flops_equiv_ratio_hodge_kv_shared"], tk8_mm["flops_equiv_ratio_hodge"]),
+        ("8B->32B\nPooled*\n(4.08x P)",   ov8["hodge_tok_ratio"], ov8["hodge_tok_ratio_kv_shared"], _kv_flops(s5_8b), ov8["hodge_flops_equiv_ratio"]),
+    ]
+    xc = np.arange(len(cost_groups))
+    wc = 0.195
+    c_spec = [
+        (1, "Hodge Raw Tokens",            "#56B4E9", "#004C70"),
+        (2, "Hodge KV-Shared Tokens",      "#009E73", "#004D40"),
+        (3, "Hodge FLOPs-Equiv (KV-Sh.)",  "#0B5FFF", "#001E5A"),
+        (4, "Hodge FLOPs-Equiv (Raw)",     "#6A1B9A", "#311B92"),
+    ]
+
+    ax2.axhline(1.0, color="#222222", linestyle="--", linewidth=1.0, zorder=2)
+    for ci, (col_i, clbl, cfill, cedge) in enumerate(c_spec):
+        vals = [g[col_i] for g in cost_groups]
+        offs = xc + (ci - 1.5) * wc
+        bars = ax2.bar(offs, vals, width=wc * 0.93, color=cfill, edgecolor=cedge, lw=0.75, label=clbl, zorder=4)
+        for rect, v in zip(bars, vals):
+            if col_i in (1, 4):
+                ax2.text(
+                    rect.get_x() + rect.get_width() / 2.0, v + 0.025, f"{v:.2f}x",
+                    ha="center", va="bottom", fontsize=6.5,
+                    fontweight="bold" if col_i == 4 else "normal",
+                    color=cedge, zorder=10,
+                )
+
+    ax2.text(
+        0.02, 0.96,
+        "14B->32B Pooled: only 1.08x raw tokens\n"
+        "and 1.17x FLOPs-equiv (1.14x KV-shared)\n"
+        "for a 2.22x larger judge (0 gen tokens!)\n"
+        "*8B->32B Pooled includes GSM8K gamma_bts=0.15",
+        transform=ax2.transAxes, fontsize=7.0, color="#002B80", va="top", ha="left",
+        bbox=dict(boxstyle="round,pad=0.25", facecolor="#E8F0FE", edgecolor="#90CAF9", alpha=0.95),
+        zorder=11,
+    )
+
+    ax2.set_xticks(xc)
+    ax2.set_xticklabels([g[0] for g in cost_groups], fontsize=7.7)
+    ax2.set_ylim(0.80, 2.38)
+    ax2.set_ylabel("Compute Ratio Relative to Maj@16 (1.00x = K=16 Rollouts)")
+    ax2.set_title("(b) Honest Dual Compute Accounting: Raw Tokens vs. FLOPs-Equiv")
+    ax2.legend(loc="upper left", bbox_to_anchor=(0.01, 0.69), fontsize=7.1, framealpha=0.95)
+
+    fig.tight_layout()
+    return _save_fig(fig, out_dir, "fig6_mmlu_breakout_and_flops_frontier")
+
+
 def main() -> int:
     _configure_style()
     s4 = json.loads((RESULTS_DIR / "hodge_stage4_results.json").read_text(encoding="utf-8"))
     p7a = json.loads((RESULTS_DIR / "public_llm_benchmark_14b_math500_results.json").read_text(encoding="utf-8"))
     p7b = json.loads((RESULTS_DIR / "public_llm_benchmark_results.json").read_text(encoding="utf-8"))
     v3 = json.loads((RESULTS_DIR / "kill_test_v3_results.json").read_text(encoding="utf-8"))
+    s5_8b = json.loads((RESULTS_DIR / "hodge_stage5_32b_on_llama8b_results.json").read_text(encoding="utf-8"))
+    s5_m7 = json.loads((RESULTS_DIR / "hodge_stage5_math7b_on_llama8b_results.json").read_text(encoding="utf-8"))
+    s5_14b = json.loads((RESULTS_DIR / "hodge_stage5_32b_on_qwen14b_results.json").read_text(encoding="utf-8"))
 
     created: list[Path] = []
     created.extend(plot_fig1_14b_and_llama_main(s4, OUT_DIR))
     created.extend(plot_fig2_pareto_accuracy_tokens(s4, OUT_DIR))
     created.extend(plot_fig3_minority_recovery_and_curl(s4, p7a, v3, OUT_DIR))
     created.extend(plot_fig4_cross_scale_7b_8b_14b(s4, p7a, p7b, v3, OUT_DIR))
+    created.extend(plot_fig5_judge_capability_phase_transition(s5_8b, s5_m7, s5_14b, OUT_DIR))
+    created.extend(plot_fig6_mmlu_breakout_and_flops_frontier(s5_8b, s5_m7, s5_14b, OUT_DIR))
 
     print(f"Generated {len(created)} figure files in {OUT_DIR}:")
     for p in created:
