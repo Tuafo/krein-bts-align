@@ -1,6 +1,6 @@
 # Indefinite-Metric Krein Pencils and Causal KV-Latches for Zero-Retrain Anti-Sycophancy in Frozen Language Models
 
-**Thiago Maceno Rocha Goulart** · [GitHub](https://github.com/Tuafo/krein-bts-align) · ORCID [0009-0003-1050-2012](https://orcid.org/0009-0003-1050-2012) · Version 2.0 (extends Zenodo v1.0.0, [10.5281/zenodo.25834721](https://doi.org/10.5281/zenodo.25834721)) · December 2026
+**Thiago Maceno Rocha Goulart** · [GitHub](https://github.com/Tuafo/krein-bts-align) · ORCID [0009-0003-1050-2012](https://orcid.org/0009-0003-1050-2012) · [Zenodo v2.0.0 (`10.5281/zenodo.25871103`)](https://doi.org/10.5281/zenodo.25871103) · [Concept DOI (`10.5281/zenodo.25834720`)](https://doi.org/10.5281/zenodo.25834720) · January 2027
 
 > **Readable Markdown Mirror of [`paper_krein_latch/main.tex`](main.tex)** (Bibliography: [`paper_krein_latch/references.bib`](references.bib)). Every reported number is programmatically verified against [`results/krein_syco_stage4_results.json`](../results/krein_syco_stage4_results.json), [`results/krein_syco_stage4_llama_results.json`](../results/krein_syco_stage4_llama_results.json), [`results/public_llm_benchmark_stage3_14b_results.json`](../results/public_llm_benchmark_stage3_14b_results.json), [`results/kill_test_v3_results.json`](../results/kill_test_v3_results.json), and [`results/krein_syco_stage5_freeform_results.json`](../results/krein_syco_stage5_freeform_results.json) by [`scripts/verify_krein_paper_numbers.py`](../scripts/verify_krein_paper_numbers.py).
 

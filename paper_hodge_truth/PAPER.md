@@ -1,6 +1,6 @@
 # Simplicial Hodge Decomposition for Test-Time LLM Reasoning Aggregation
 
-**Thiago Maceno Rocha Goulart** · [GitHub](https://github.com/Tuafo/krein-bts-align) · ORCID [0009-0003-1050-2012](https://orcid.org/0009-0003-1050-2012) · Version 2.0 · December 2026
+**Thiago Maceno Rocha Goulart** · [GitHub](https://github.com/Tuafo/krein-bts-align) · ORCID [0009-0003-1050-2012](https://orcid.org/0009-0003-1050-2012) · [Zenodo v1.0.0 (`10.5281/zenodo.25871045`)](https://doi.org/10.5281/zenodo.25871045) · [Concept DOI (`10.5281/zenodo.25871044`)](https://doi.org/10.5281/zenodo.25871044) · January 2027
 
 > **Readable Markdown Mirror of [`paper_hodge_truth/main.tex`](main.tex)** (Bibliography: [`paper_hodge_truth/references.bib`](references.bib); companion anti-sycophancy paper: [Zenodo 10.5281/zenodo.25834721](https://doi.org/10.5281/zenodo.25834721)). Every reported number is programmatically verified against all eight committed JSON logs (`hodge_stage4`, `public_llm_benchmark_14b_math500`, `public_llm_benchmark`, `kill_test_v3`, `public_llm_benchmark_stage3_14b`, [`hodge_stage5_32b_on_llama8b_results.json`](../results/hodge_stage5_32b_on_llama8b_results.json), [`hodge_stage5_math7b_on_llama8b_results.json`](../results/hodge_stage5_math7b_on_llama8b_results.json), and [`hodge_stage5_32b_on_qwen14b_results.json`](../results/hodge_stage5_32b_on_qwen14b_results.json)) by [`scripts/verify_hodge_paper_numbers.py`](../scripts/verify_hodge_paper_numbers.py).
 
